@@ -78,16 +78,29 @@ export const gerakMinimal = () => matchMedia('(prefers-reduced-motion: reduce)')
  * Elemen ber-`data-n` meluncur dari letak lamanya, juga kalau nomor itu pindah ke
  * elemen lain. Hanya gambarnya yang bergerak: tata letak dan tombol langsung di
  * tempat akhirnya, dan elemen yang meluncur tidak menerima ketukan (lihat gaya.css).
+ * Hanya perubahan `antrean` yang dianimasikan; letak selalu dicatat, juga saat layar
+ * diputar, supaya luncuran berikutnya berangkat dari tempat yang terakhir terlihat.
  */
-export function useGeser(wadah: RefObject<HTMLElement | null>) {
+export function useGeser(wadah: RefObject<HTMLElement | null>, antrean: string | number | undefined) {
   const letak = useRef<ReadonlyMap<string, { x: number; y: number; huruf: number }>>(new Map())
-  useLayoutEffect(() => {
-    const lama = letak.current
+  const antreanLalu = useRef(antrean)
+  const catat = useCallback(() => {
     const elemen = Array.from(wadah.current?.querySelectorAll<HTMLElement>('[data-n]') ?? [])
     const ukuran = (e: HTMLElement) => parseFloat(getComputedStyle(e).fontSize)
     const kini = new Map(elemen.map((e) => [e.dataset.n!, { x: e.offsetLeft, y: e.offsetTop, huruf: ukuran(e) }]))
     letak.current = kini
-    if (lama.size === 0 || gerakMinimal()) return
+    return { elemen, kini }
+  }, [wadah])
+  useEffect(() => {
+    addEventListener('resize', catat)
+    return () => removeEventListener('resize', catat)
+  }, [catat])
+  useLayoutEffect(() => {
+    const lama = letak.current
+    const { elemen, kini } = catat()
+    const berubah = antrean !== antreanLalu.current
+    antreanLalu.current = antrean
+    if (!berubah || lama.size === 0 || gerakMinimal()) return
     const easing = 'cubic-bezier(0.16, 1, 0.3, 1)'
     for (const e of elemen) {
       const dulu = lama.get(e.dataset.n!)

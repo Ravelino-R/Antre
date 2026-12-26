@@ -551,7 +551,10 @@ a:not(.tombol) {
   }
 }
 
+/* `position` menjaga offsetLeft dan offsetTop jalurnya tetap terhadap elemen ini,
+   juga setelah animasi `masuk` selesai. */
 .punya {
+  position: relative;
   flex: 1;
   display: flex;
   flex-direction: column;

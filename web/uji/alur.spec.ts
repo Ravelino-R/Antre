@@ -444,3 +444,156 @@ test('TV: tombol bunyi tidak mengaku menyala kalau browser menahannya', async ({
   await expect(page.locator('[aria-live="assertive"]')).toHaveText('Nomor A-012, silakan ke kursi 2.')
   await expect(page.getByRole('button', { name: 'Nyalakan bunyi' })).toBeVisible()
 })
+
+/** Mencatat titik awal tiap luncuran nomor, lewat Element.animate. */
+const catatLuncuran = (page: Page) =>
+  page.addInitScript(() => {
+    const luncuran: string[] = []
+    Object.assign(window, { luncuran })
+    const asli = Element.prototype.animate
+    Element.prototype.animate = function (...isi) {
+      luncuran.push(`${(this as HTMLElement).dataset.n} ${(isi[0] as Keyframe[])[0].transform}`)
+      return asli.apply(this, isi)
+    }
+  })
+const luncuran = (page: Page) => page.evaluate(() => (window as unknown as { luncuran: string[] }).luncuran.splice(0))
+const letak = (page: Page, nomor: number) =>
+  page.locator(`[data-n="${nomor}"]`).evaluate((e: HTMLElement) => [e.offsetLeft, e.offsetTop])
+
+/** HP yang sudah punya nomor 15, dengan animasi kemunculannya sudah selesai. */
+async function hpMenunggu(browser: Browser, kode: string) {
+  const { hp } = await hpBaru(browser, kode)
+  await catatLuncuran(hp)
+  await hp.reload()
+  await ambilNomor(hp)
+  await hp.waitForTimeout(1_000)
+  expect(await luncuran(hp)).toEqual([])
+  return hp
+}
+
+test('jalur maju tepat satu langkah', async ({ browser, request }) => {
+  const demo = await buatDemo(request)
+  const hp = await hpMenunggu(browser, demo.kode)
+  await aksi(request, demo, 'kursi/2/panggil')
+  await expect(hp.getByRole('heading', { name: '2 orang lagi' })).toBeVisible()
+  expect(await luncuran(hp)).toEqual([13, 14, 15].map((n) => `${n} translate(52px, 0px) scale(1)`))
+})
+
+test('jalur diam kalau yang di depan tidak berubah', async ({ page, browser, request }) => {
+  const demo = await buatDemo(request)
+  const hp = await hpMenunggu(browser, demo.kode)
+  await page.goto(`#/tv/${demo.kode}`)
+  await expect(page.getByText('A-015')).toBeVisible()
+  // Orang lain mengambil nomor di belakangnya. TV menandai siarannya sudah sampai.
+  const jawaban = await request.post(`${toko(demo.kode)}/nomor`, {
+    headers: { Authorization: 'Bearer kunci-orang-lain-0001' },
+    data: { nama: '' },
+  })
+  expect(jawaban.ok()).toBe(true)
+  await aksi(request, demo, 'nomor/11/selesai')
+  await expect(page.locator('section').filter({ hasText: 'Kursi 1' })).toContainText('Kosong')
+  await hp.waitForTimeout(300)
+  expect(await luncuran(hp)).toEqual([])
+})
+
+test('tukang cukur: hanya perubahan antrean yang membuat nomor meluncur', async ({ page, request }) => {
+  const demo = await buatDemo(request)
+  await catatLuncuran(page)
+  await layarTukang(page, demo)
+  await expect(page.getByText('Mas Poni')).toBeVisible()
+  await page.getByRole('button', { name: 'Tautan dan QR' }).click()
+  await expect(page.locator('#tautan')).toBeHidden()
+  await page.setViewportSize({ width: 375, height: 812 })
+  await page.waitForTimeout(300)
+  expect(await luncuran(page)).toEqual([])
+
+  const [x, y] = await letak(page, 13)
+  await aksi(request, demo, 'kursi/2/panggil')
+  await expect(page.getByRole('region', { name: 'Kursi 2' }).getByText('A-012')).toBeVisible()
+  const [xBaru, yBaru] = await letak(page, 13)
+  expect(await luncuran(page)).toContain(`13 translate(${x - xBaru}px, ${y - yBaru}px) scale(1)`)
+})
+
+test('ketukan yang goyah 10 px tetap mengambil satu nomor', async ({ browser, request }) => {
+  for (const goyah of [tarikMouse, tarikJari]) {
+    const demo = await buatDemo(request)
+    const { hp } = await hpBaru(browser, demo.kode)
+    const terkirim = catatPerubahan(hp)
+    await goyah(hp.getByRole('button', { name: 'Tarik karcis, ambil nomor', exact: true }), 10)
+    await expect(hp.getByRole('heading', { name: '3 orang lagi' })).toBeVisible()
+    await hp.waitForTimeout(500) // memberi waktu permintaan kedua yang tidak boleh ada
+    expect(terkirim).toEqual(['nomor'])
+  }
+})
+
+test('karcis yang ditarik lalu dikembalikan ke tempatnya tidak mengambil nomor', async ({ browser, request }) => {
+  const demo = await buatDemo(request)
+  const { hp } = await hpBaru(browser, demo.kode)
+  const terkirim = catatPerubahan(hp)
+  const [x, y] = await tengah(hp.getByRole('button', { name: 'Ambil nomor' }))
+  await hp.mouse.move(x, y)
+  await hp.mouse.down()
+  await hp.mouse.move(x, y + 80, { steps: 4 })
+  await hp.mouse.move(x, y, { steps: 4 })
+  await hp.mouse.up()
+  await hp.waitForTimeout(500) // memberi waktu permintaan yang tidak boleh ada
+  expect(terkirim).toEqual([])
+})
+
+test('gerak minimal: tidak ada animasi saat mengambil nomor, maju, dan dipanggil', async ({ browser, request }) => {
+  const demo = await buatDemo(request)
+  await aksi(request, demo, 'nomor/11/selesai', 'kursi/2/panggil', 'nomor/12/selesai', 'kursi/2/panggil', 'nomor/13/selesai')
+  const konteks = await browser.newContext({ viewport: { width: 375, height: 812 }, reducedMotion: 'reduce' })
+  const hp = await konteks.newPage()
+  await hp.goto(`#/a/${demo.kode}`)
+  await hp.evaluate(() => {
+    const catatan = { terbanyak: 0 }
+    Object.assign(window, { catatan })
+    const lihat = () => {
+      catatan.terbanyak = Math.max(catatan.terbanyak, document.getAnimations().length)
+      requestAnimationFrame(lihat)
+    }
+    lihat()
+  })
+  await ambilNomor(hp)
+  await expect(hp.getByRole('heading', { name: '1 orang lagi' })).toBeVisible()
+  await aksi(request, demo, 'kursi/1/panggil')
+  await expect(hp.getByRole('heading', { name: 'Anda berikutnya' })).toBeVisible()
+  await aksi(request, demo, 'kursi/2/panggil')
+  await expect(hp.getByRole('heading', { name: 'Giliran Anda, Kursi 2' })).toBeVisible()
+  await hp.waitForTimeout(300)
+  expect(await hp.evaluate(() => (window as unknown as { catatan: { terbanyak: number } }).catatan.terbanyak)).toBe(0)
+})
+
+/** Warna yang benar-benar tergambar di dekat sudut kiri bawah elemen. */
+async function kuning(elemen: Locator) {
+  const page = elemen.page()
+  const kotak = (await elemen.boundingBox())!
+  const potret = await page.screenshot({ clip: { x: kotak.x + 30, y: kotak.y + kotak.height - 30, width: 1, height: 1 } })
+  const [r, g, b] = await page.evaluate(async (isi) => {
+    const gambar = await createImageBitmap(await (await fetch(`data:image/png;base64,${isi}`)).blob())
+    const kanvas = new OffscreenCanvas(1, 1).getContext('2d')!
+    kanvas.drawImage(gambar, 0, 0)
+    return [...kanvas.getImageData(0, 0, 1, 1).data]
+  }, potret.toString('base64'))
+  return r > 180 && g > 200 && b < 120
+}
+
+test('kuning hanya di HP yang dipanggil dan kartu TV yang memanggil', async ({ page, browser, request }) => {
+  const demo = await buatDemo(request)
+  await aksi(request, demo, ...habiskan)
+  const { hp } = await hpBaru(browser, demo.kode)
+  await ambilNomor(hp)
+  const { hp: lain } = await hpBaru(browser, demo.kode)
+  await ambilNomor(lain)
+  await page.goto(`#/tv/${demo.kode}`)
+  const kartu = (kursi: number) => page.locator('section').filter({ hasText: `Kursi ${kursi}` })
+  await expect(kartu(2)).toBeVisible()
+  for (const e of [hp.locator('main'), lain.locator('main'), kartu(1), kartu(2)]) expect(await kuning(e)).toBe(false)
+
+  await aksi(request, demo, 'kursi/2/panggil')
+  await expect.poll(() => kuning(hp.locator('main'))).toBe(true)
+  await expect.poll(() => kuning(kartu(2))).toBe(true)
+  expect(await kuning(lain.locator('main'))).toBe(false)
+  expect(await kuning(kartu(1))).toBe(false)
+})

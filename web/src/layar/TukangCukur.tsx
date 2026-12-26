@@ -63,7 +63,7 @@ function Meja({ kode, kunci }: { kode: string; kunci: string }) {
   const { sibuk, gerbang } = useGerbang()
   const wadah = useRef<HTMLElement>(null)
   const periksaGeser = useTahanGeser(wadah, gerbang)
-  useGeser(wadah)
+  useGeser(wadah, kiriman?.keadaan.versi)
   const [semua, setSemua] = useState(false)
   // Di HP tombol memanggil lebih penting; di layar lebar keduanya muat.
   const [tautan, setTautan] = useState(() => matchMedia('(min-width: 50rem)').matches)
