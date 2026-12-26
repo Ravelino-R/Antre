@@ -81,7 +81,7 @@ Daftar layar yang tersambung disimpan di memori server. Itu cukup karena Railway
 ## Saat server tidur
 
 - Halaman ada di GitHub Pages, jadi langsung terbuka dan segera membangunkan server.
-- Selama menunggu, beranda menampilkan contoh antrean yang bergerak, dengan tulisan "Contoh" dan "Menyiapkan demo, biasanya beberapa detik".
+- Selama menunggu, beranda menampilkan "Menyiapkan demo, biasanya beberapa detik". Simulasi tiga layarnya tetap bisa dimainkan karena tidak memakai server.
 - Kalau server belum menjawab setelah 2 menit, tampil "Demo sedang istirahat", gambar tampilan, dan tombol coba lagi. **(usulan)**
 - Railway menghitung kiriman keluar, jadi layar yang tersambung menjaga server tetap bangun. Supaya jatahnya tidak habis oleh tab yang terlupakan, layar memutus sambungan saat tidak terlihat dan menyambung lagi saat dibuka.
 - Permintaan pertama ke server yang tidur bisa dijawab 502, jadi halaman mencoba lagi sampai server menjawab.
