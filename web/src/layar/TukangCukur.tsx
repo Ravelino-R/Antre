@@ -1,0 +1,255 @@
+import { useCallback, useEffect, useState } from 'react'
+import { flushSync } from 'react-dom'
+import { aturKursi, daftarNama, GalatApi, lewati, panggil, selesai, type Keadaan } from '../lib/api.ts'
+import { alamatLayar } from '../lib/rute.ts'
+import { bacaKunciTukang } from '../lib/simpanan.ts'
+import { label, sisaMenit, statusNomor, tanpaNama, teksTunggu } from '../lib/tampil.ts'
+import { Pengganti, Pesan, QR, Sambungan, Tombol } from './bagian.tsx'
+import { useAntrean, useGerbang, useJudul, useKini } from './pakai.ts'
+
+const KunciSalah = () => (
+  <Pesan judul="Kunci layar ini tidak cocok" tautan="Coba demo">
+    <p>Kunci yang tersimpan di browser ini rusak atau bukan milik demo ini. Buat demo baru untuk mencoba lagi.</p>
+  </Pesan>
+)
+
+export function TukangCukur({ kode }: { kode: string }) {
+  const [kunci] = useState(() => bacaKunciTukang(kode))
+  if (kunci.jenis === 'ada') return <Meja kode={kode} kunci={kunci.kunci} />
+  if (kunci.jenis === 'rusak') return <KunciSalah />
+  return (
+    <Pesan judul="Layar tukang cukur" tautan="Coba demo">
+      <p>Layar ini hanya bisa dipakai di browser yang membuat demonya.</p>
+    </Pesan>
+  )
+}
+
+/** Nama diminta terpisah. Kalau gagal, layar tetap jalan dan mencoba lagi pada keadaan berikutnya. */
+function useNama(kode: string, kunci: string, keadaan: Keadaan | null, tolak: () => void) {
+  const [nama, setNama] = useState<Record<number, string>>({})
+  const [sudah, setSudah] = useState<ReadonlySet<number>>(() => new Set())
+  useEffect(() => {
+    if (!keadaan) return
+    const baru = tanpaNama(keadaan, sudah)
+    if (baru.length === 0) return
+    let berlaku = true
+    daftarNama(kode, kunci).then(
+      (n) => {
+        if (!berlaku) return
+        setNama(n)
+        setSudah(new Set([...sudah, ...baru]))
+      },
+      (e) => {
+        if (berlaku && e instanceof GalatApi && e.status === 401) tolak()
+      },
+    )
+    return () => {
+      berlaku = false
+    }
+  }, [kode, kunci, keadaan, sudah, tolak])
+  return nama
+}
+
+function Meja({ kode, kunci }: { kode: string; kunci: string }) {
+  useJudul('Layar tukang cukur - Antre')
+  const { kiriman, sambungan, pakai, kabari } = useAntrean(kode)
+  const [kunciSalah, setKunciSalah] = useState(false)
+  const tolak = useCallback(() => setKunciSalah(true), [])
+  const nama = useNama(kode, kunci, kiriman?.keadaan ?? null, tolak)
+  const [galat, setGalat] = useState<{ tempat: string; pesan: string } | null>(null)
+  const { sibuk, gerbang } = useGerbang()
+  const kini = useKini()
+  // Di HP tombol memanggil lebih penting; di layar lebar keduanya muat.
+  const [tautan, setTautan] = useState(() => matchMedia('(min-width: 50rem)').matches)
+
+  if (kunciSalah) return <KunciSalah />
+  if (!kiriman || sambungan === 'berakhir') return <Pengganti status={sambungan} />
+
+  const { keadaan, tiba } = kiriman
+  const buka = keadaan.kursi.filter((c) => c.buka)
+  const tutup = keadaan.kursi.filter((c) => !c.buka)
+  const kosong = buka.find((c) => c.nomor === null)
+  const berikutnya = keadaan.menunggu.at(0)
+  const denganNama = (nomor: number) => (nama[nomor] ? `${label(nomor)}, ${nama[nomor]}` : label(nomor))
+
+  // `tempat` adalah kunci gerbang dan letak pesan galat. `fokus` dipakai kalau tombolnya hilang.
+  const jalankan = (tempat: string, fokus: string, aksi: () => Promise<Keadaan>) =>
+    void gerbang(tempat, async () => {
+      setGalat(null)
+      try {
+        const k = await aksi()
+        flushSync(() => pakai(k))
+        if (document.activeElement === document.body) document.getElementById(fokus)?.focus()
+      } catch (e) {
+        if (e instanceof GalatApi && e.status === 401) setKunciSalah(true)
+        else if (e instanceof GalatApi && (e.status === 410 || e.status === 404)) kabari('berakhir')
+        else setGalat({ tempat, pesan: (e as Error).message })
+      }
+    })
+  const pesanGalat = (tempat: string) =>
+    galat?.tempat === tempat && (
+      <p className="galat" role="alert">
+        {galat.pesan}
+      </p>
+    )
+
+  return (
+    <main className="meja">
+      <header className="atas">
+        <h1>Barbershop contoh</h1>
+        <Sambungan status={sambungan} />
+        <Tombol aria-expanded={tautan} aria-controls="tautan" onClick={() => setTautan(!tautan)}>
+          Tautan dan QR
+        </Tombol>
+      </header>
+
+      <section id="tautan" className="lembar tautan" hidden={!tautan} aria-label="Tautan dan QR">
+        <div>
+          <QR isi={alamatLayar('a', kode)} keterangan="Kode QR layar pelanggan" />
+          <div>
+            <h2>Pelanggan</h2>
+            <p>Pindai dengan HP untuk mengambil nomor.</p>
+            <a href={alamatLayar('a', kode)} target="_blank" rel="noopener">
+              Buka layar pelanggan
+            </a>
+          </div>
+        </div>
+        <div>
+          <QR isi={alamatLayar('tv', kode)} keterangan="Kode QR layar TV" />
+          <div>
+            <h2>TV ruang tunggu</h2>
+            <p>Buka di tab kedua atau di perangkat lain.</p>
+            <a href={alamatLayar('tv', kode)} target="_blank" rel="noopener">
+              Buka layar TV
+            </a>
+          </div>
+        </div>
+      </section>
+
+      <div className="meja-kursi">
+        {buka.length === 0 && <p>Semua kursi tutup. Buka satu kursi untuk mulai memanggil.</p>}
+        {buka.map(({ kursi, nomor }) => {
+          const tempat = `kursi-${kursi}`
+          const utama = `utama-${kursi}`
+          const sedang = sibuk.has(tempat)
+          return (
+            <section key={kursi} className="lembar kursi" aria-labelledby={tempat}>
+              <h2 id={tempat}>Kursi {kursi}</h2>
+              <p className="nomor">{nomor === null ? 'Kosong' : label(nomor)}</p>
+              {nomor !== null && <p className="nama">{nama[nomor]}</p>}
+              {nomor === null && (
+                <p className="nama">
+                  {berikutnya ? `Berikutnya ${denganNama(berikutnya.nomor)}` : 'Belum ada yang menunggu'}
+                </p>
+              )}
+              {/* key membuat tombol di tempat yang sama tetap elemen yang sama, jadi fokusnya bertahan. */}
+              {nomor === null ? (
+                <div className="tombol-tombol" key="tombol">
+                  <Tombol
+                    key="utama"
+                    id={utama}
+                    utama
+                    sibuk={sedang}
+                    nonaktif={!berikutnya}
+                    onClick={() => jalankan(tempat, utama, () => panggil(kode, kunci, kursi))}
+                  >
+                    {berikutnya ? `Panggil ${label(berikutnya.nomor)}` : 'Panggil'}
+                  </Tombol>
+                  {buka.length > 1 && (
+                    <Tombol
+                      key="kedua"
+                      sibuk={sedang}
+                      onClick={() => jalankan(tempat, `buka-${kursi}`, () => aturKursi(kode, kunci, kursi, false))}
+                    >
+                      Tutup kursi
+                    </Tombol>
+                  )}
+                </div>
+              ) : (
+                <div className="tombol-tombol" key="tombol">
+                  <Tombol
+                    key="utama"
+                    id={utama}
+                    utama
+                    sibuk={sedang}
+                    onClick={() => jalankan(tempat, utama, () => selesai(kode, kunci, nomor))}
+                  >
+                    Selesai
+                  </Tombol>
+                  <Tombol
+                    key="kedua"
+                    sibuk={sedang}
+                    onClick={() => jalankan(tempat, utama, () => lewati(kode, kunci, nomor))}
+                  >
+                    Lewati
+                  </Tombol>
+                </div>
+              )}
+              {pesanGalat(tempat)}
+            </section>
+          )
+        })}
+      </div>
+
+      {tutup.length > 0 && (
+        <div className="tombol-tombol">
+          {tutup.map(({ kursi }) => (
+            <Tombol
+              key={kursi}
+              id={`buka-${kursi}`}
+              sibuk={sibuk.has('buka')}
+              onClick={() => jalankan('buka', `utama-${kursi}`, () => aturKursi(kode, kunci, kursi, true))}
+            >
+              Buka kursi {kursi}
+            </Tombol>
+          ))}
+          {pesanGalat('buka')}
+        </div>
+      )}
+
+      <div className="meja-daftar">
+        <section className="lembar">
+          <h2>Menunggu</h2>
+          {keadaan.menunggu.length === 0 && <p>Belum ada yang menunggu.</p>}
+          <ul>
+            {keadaan.menunggu.map(({ nomor }) => {
+              const s = statusNomor(keadaan, nomor)
+              return (
+                <li key={nomor}>
+                  <b>{label(nomor)}</b>
+                  <span className="nama">{nama[nomor]}</span>
+                  <span>{s.jenis === 'menunggu' && teksTunggu(sisaMenit(s.menit, tiba, kini))}</span>
+                </li>
+              )
+            })}
+          </ul>
+        </section>
+        <section className="lembar">
+          <h2>Dilewati</h2>
+          {keadaan.dilewati.length === 0 && <p>Tidak ada yang dilewati.</p>}
+          {keadaan.dilewati.length > 0 && !kosong && <p>Selesaikan satu kursi dulu untuk memanggil ulang.</p>}
+          <ul>
+            {keadaan.dilewati.map((nomor) => (
+              <li key={nomor}>
+                <b>{label(nomor)}</b>
+                <span className="nama">{nama[nomor]}</span>
+                <Tombol
+                  aria-label={`Panggil ulang ${label(nomor)}`}
+                  sibuk={sibuk.has('ulang')}
+                  nonaktif={!kosong}
+                  onClick={() =>
+                    kosong &&
+                    jalankan('ulang', `utama-${kosong.kursi}`, () => panggil(kode, kunci, kosong.kursi, nomor))
+                  }
+                >
+                  Panggil ulang
+                </Tombol>
+              </li>
+            ))}
+          </ul>
+          {pesanGalat('ulang')}
+        </section>
+      </div>
+    </main>
+  )
+}

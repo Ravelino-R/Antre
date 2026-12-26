@@ -42,11 +42,28 @@ const jalurToko = (kode: string) => `/api/toko/${encodeURIComponent(kode)}`
 
 const galatJaringan = () => new GalatApi('jaringan', 0, 'Server tidak bisa dihubungi.')
 
+const BATAS_MINTA = 15_000
+
 async function minta<T>(
   metode: 'GET' | 'POST' | 'PUT',
   jalur: string,
   { kunci, isi, sinyal }: { kunci?: string; isi?: object; sinyal?: AbortSignal } = {},
 ): Promise<T> {
+  // Batas ini juga mencakup pembacaan isi jawaban.
+  const pembatal = new AbortController()
+  const batal = () => pembatal.abort()
+  if (sinyal?.aborted) batal()
+  sinyal?.addEventListener('abort', batal)
+  const batas = setTimeout(batal, BATAS_MINTA)
+  try {
+    return await kirim<T>(metode, jalur, kunci, isi, pembatal.signal)
+  } finally {
+    clearTimeout(batas)
+    sinyal?.removeEventListener('abort', batal)
+  }
+}
+
+async function kirim<T>(metode: string, jalur: string, kunci?: string, isi?: object, sinyal?: AbortSignal): Promise<T> {
   let jawaban: Response
   try {
     jawaban = await fetch(alamatServer() + jalur, {

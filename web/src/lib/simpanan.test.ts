@@ -66,3 +66,15 @@ test('kunciHP mengganti nilai tersimpan yang pasti ditolak server', async () => 
   expect(kunci.length).toBeGreaterThanOrEqual(16)
   expect(p.isi.get('antre:hp:toko0001')).toBe(kunci)
 })
+
+test('kunci tukang cukur: ada, tidak ada, atau rusak', async () => {
+  const p = penyimpanan()
+  vi.stubGlobal('localStorage', p)
+  const { bacaKunciTukang, simpanKunciTukang } = await muat()
+  expect(bacaKunciTukang('toko0001')).toEqual({ jenis: 'tidak_ada' })
+  simpanKunciTukang('toko0001', 'x'.repeat(43))
+  expect(bacaKunciTukang('toko0001')).toEqual({ jenis: 'ada', kunci: 'x'.repeat(43) })
+  // Karakter ini membuat fetch gagal sebelum terkirim, seolah-olah jaringannya putus.
+  p.isi.set('antre:tukang:toko0001', 'kunci-yang-rusak-\u2026-sekali')
+  expect(bacaKunciTukang('toko0001')).toEqual({ jenis: 'rusak' })
+})

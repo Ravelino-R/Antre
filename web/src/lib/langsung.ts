@@ -11,40 +11,50 @@ function jedaUlang(gagal: number): number {
   return dasar / 2 + (Math.random() * dasar) / 2
 }
 
+/** Versi lebih baru, atau versi sama yang perkiraannya dihitung lebih akhir. */
+export function lebihBaru(baru: Keadaan, lama: Keadaan | null): boolean {
+  if (!lama || baru.versi !== lama.versi) return !lama || baru.versi > lama.versi
+  // Dibandingkan sebagai waktu: Go membuang nol di belakang pecahan detik.
+  return Date.parse(baru.sekarang) > Date.parse(lama.sekarang)
+}
+
+export type KabarSambungan = 'tersambung' | 'menyambung' | 'berakhir' | 'tidak_ada'
+
 /**
  * Mengikuti keadaan satu barbershop sampai fungsi yang dikembalikan dipanggil.
  * Diteruskan ke `terima`: versi yang lebih baru, atau versi yang sama dengan
  * `sekarang` lebih baru, karena perkiraan giliran dihitung ulang tiap diminta.
+ * 'tidak_ada' berarti barbershop itu tidak dikenal sejak awal.
  */
 export function sambung(
   kode: string,
   terima: (k: Keadaan) => void,
-  kabar: (s: 'tersambung' | 'menyambung' | 'berakhir') => void,
+  kabar: (s: KabarSambungan) => void,
 ): () => void {
   let sumber: EventSource | null = null
   let pembatal: AbortController | undefined
   let tunda: ReturnType<typeof setTimeout> | undefined
   let putaran = 0 // naik tiap kali jeda; hasil dari putaran lama diabaikan
   let gagal = 0
-  let versi = -Infinity
-  let waktu = -Infinity // `sekarang` terakhir yang diteruskan
+  let terakhir: Keadaan | null = null // yang terakhir diteruskan
   let tersembunyi = document.visibilityState === 'hidden'
   let mati = false
   let kabarTerakhir = ''
 
-  function lapor(s: Parameters<typeof kabar>[0]) {
+  function lapor(s: KabarSambungan) {
     if (s === kabarTerakhir) return
     kabarTerakhir = s
     kabar(s)
   }
 
   function kirim(k: Keadaan) {
-    // Dibandingkan sebagai waktu: Go membuang nol di belakang pecahan detik.
-    const sekarang = Date.parse(k.sekarang)
-    if (k.versi < versi || (k.versi === versi && sekarang <= waktu)) return
-    versi = k.versi
-    waktu = sekarang
-    terima(k)
+    if (!lebihBaru(k, terakhir)) return
+    terakhir = k
+    try {
+      terima(k)
+    } catch (e) {
+      console.error(e) // galat tampilan tidak boleh menghentikan sambung ulang
+    }
   }
 
   // Menutup aliran, permintaan, dan timer yang sedang berjalan.
@@ -100,7 +110,7 @@ export function sambung(
     } catch (e) {
       if (ini === putaran && e instanceof GalatApi && (e.status === 410 || e.status === 404)) {
         henti()
-        lapor('berakhir')
+        lapor(e.status === 404 && !terakhir ? 'tidak_ada' : 'berakhir')
         return
       }
     } finally {

@@ -163,17 +163,53 @@ describe('sambung', () => {
     henti()
   })
 
-  test.each([410, 404])('%d: berakhir dan berhenti untuk selamanya', async (status) => {
+  // 404 tanpa keadaan sebelumnya berarti alamatnya salah; selebihnya demonya dihapus.
+  test.each([
+    [410, false, 'berakhir'],
+    [410, true, 'berakhir'],
+    [404, false, 'tidak_ada'],
+    [404, true, 'berakhir'],
+  ])('%d, pernah tersambung %s: %s dan berhenti untuk selamanya', async (status, pernah, akhir) => {
     ambil.mockImplementation(galat(status))
     const henti = mulai()
+    if (pernah) terakhir().kirim(1)
     terakhir().putus()
     await maju(10 * 60_000)
     tampak('hidden')
     tampak('visible')
     await maju(10 * 60_000)
-    expect(kabar).toEqual(['menyambung', 'berakhir'])
+    expect(kabar.at(-1)).toBe(akhir)
     expect(SumberPalsu.semua).toHaveLength(1)
     expect(ambil).toHaveBeenCalledTimes(1)
+    henti()
+  })
+
+  test('410 saat halaman terlihat lagi: berakhir, tanpa aliran baru', async () => {
+    const henti = mulai()
+    terakhir().kirim(1)
+    tampak('hidden')
+    ambil.mockImplementation(galat(410))
+    tampak('visible')
+    await maju(10 * 60_000)
+    expect(kabar.at(-1)).toBe('berakhir')
+    expect(SumberPalsu.semua).toHaveLength(1)
+    expect(vi.getTimerCount()).toBe(0)
+    henti()
+  })
+
+  test('galat di dalam terima tidak menghentikan sambung ulang', async () => {
+    const catat = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const henti = sambung(
+      'abcd1234',
+      () => {
+        throw new Error('rusak')
+      },
+      () => {},
+    )
+    terakhir().putus()
+    await maju(1_000)
+    expect(SumberPalsu.hidup).toHaveLength(1)
+    expect(catat).toHaveBeenCalled()
     henti()
   })
 

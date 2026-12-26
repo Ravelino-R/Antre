@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import type { Keadaan } from './api.ts'
-import { label, statusNomor, teksTunggu } from './tampil.ts'
+import { label, panggilanBaru, sisaMenit, statusNomor, tanpaNama, teksTunggu } from './tampil.ts'
 
 test('label memakai tiga angka', () => {
   expect(label(14)).toBe('A-014')
@@ -54,4 +54,38 @@ describe('statusNomor', () => {
   test('nomor yang tidak ada di daftar mana pun dianggap selesai', () => {
     expect(statusNomor(k, 10)).toEqual({ jenis: 'selesai' })
   })
+})
+
+test('sisaMenit menghitung mundur dari saat keadaan diterima', () => {
+  const tiba = 5_000 // performance.now(), bukan jam dinding
+  expect(sisaMenit(25, tiba, tiba)).toBe(25)
+  expect(sisaMenit(25, tiba, tiba + 10 * 60_000)).toBe(15)
+  expect(sisaMenit(25, tiba, tiba + 60 * 60_000)).toBe(0)
+})
+
+describe('panggilanBaru', () => {
+  const k = (...nomor: (number | null)[]) =>
+    ({ kursi: nomor.map((n, i) => ({ kursi: i + 1, buka: true, nomor: n })) }) as Keadaan
+
+  test('keadaan pertama bukan panggilan', () => {
+    expect(panggilanBaru(null, k(11, 12))).toEqual([])
+  })
+  test('hanya kursi yang nomornya berganti', () => {
+    expect(panggilanBaru(k(11, null), k(11, 12))).toEqual([{ kursi: 2, nomor: 12 }])
+    expect(panggilanBaru(k(11, 12), k(13, 14))).toEqual([
+      { kursi: 1, nomor: 13 },
+      { kursi: 2, nomor: 14 },
+    ])
+    expect(panggilanBaru(k(11, 12), k(null, 12))).toEqual([])
+  })
+})
+
+test('tanpaNama: nomor yang belum pernah ditanyakan', () => {
+  const k = {
+    kursi: [{ kursi: 1, buka: true, nomor: 11 }, { kursi: 2, buka: true, nomor: null }],
+    menunggu: [{ nomor: 12, giliran: '' }, { nomor: 13, giliran: '' }],
+    dilewati: [9],
+  } as unknown as Keadaan
+  expect(tanpaNama(k, new Set())).toEqual([11, 12, 13, 9])
+  expect(tanpaNama(k, new Set([9, 11, 12]))).toEqual([13])
 })

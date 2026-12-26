@@ -27,3 +27,26 @@ export function statusNomor(k: Keadaan, nomor: number): StatusNomor {
   }
   return { jenis: k.dilewati.includes(nomor) ? 'dilewati' : 'selesai' }
 }
+
+/** Sisa menit sejak keadaan tiba, dari performance.now() supaya jam HP tidak berpengaruh. */
+export const sisaMenit = (menit: number, tiba: number, kini: number): number =>
+  Math.max(0, menit - (kini - tiba) / 60_000)
+
+export interface Panggilan {
+  kursi: number
+  nomor: number
+}
+
+/** Kursi yang nomornya berganti. Keadaan pertama hanya gambaran awal, bukan panggilan. */
+export function panggilanBaru(lama: Keadaan | null, baru: Keadaan): Panggilan[] {
+  if (!lama) return []
+  return baru.kursi.flatMap(({ kursi, nomor }) =>
+    nomor !== null && lama.kursi.find((c) => c.kursi === kursi)?.nomor !== nomor ? [{ kursi, nomor }] : [],
+  )
+}
+
+/** Nomor yang namanya belum pernah ditanyakan ke server. */
+export function tanpaNama(k: Keadaan, sudah: ReadonlySet<number>): number[] {
+  const semua = [...k.kursi.flatMap((c) => c.nomor ?? []), ...k.menunggu.map((t) => t.nomor), ...k.dilewati]
+  return semua.filter((n) => !sudah.has(n))
+}

@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import * as api from './api.ts'
 
 const ambil = vi.fn<(url: string, pilihan?: RequestInit) => Promise<Response>>()
@@ -59,4 +59,34 @@ test('jaringan gagal', async () => {
 test('jawaban berhasil yang bukan JSON dianggap gangguan jaringan', async () => {
   ambil.mockResolvedValue(new Response('<html>'))
   await expect(api.ambilKeadaan(K)).rejects.toMatchObject({ kode: 'jaringan', status: 0 })
+})
+
+describe('batas waktu 15 detik', () => {
+  beforeEach(() => void vi.useFakeTimers())
+  afterEach(() => void vi.useRealTimers())
+  const gagalSaatBatal = (p?: RequestInit) =>
+    new Promise<never>((_, tolak) => p?.signal?.addEventListener('abort', () => tolak(new Error('batal'))))
+
+  test.each([
+    ['server tidak menjawab', (p?: RequestInit) => gagalSaatBatal(p)],
+    ['isi jawaban tidak selesai', async (p?: RequestInit) => ({ ok: true, json: () => gagalSaatBatal(p) }) as unknown as Response],
+  ])('%s', async (_, jawaban) => {
+    ambil.mockImplementation((_, p) => jawaban(p))
+    let galat: unknown
+    void api.panggil(K, KUNCI, 1).catch((e) => (galat = e))
+    await vi.advanceTimersByTimeAsync(14_999)
+    expect(galat).toBeUndefined()
+    await vi.advanceTimersByTimeAsync(1)
+    expect(galat).toMatchObject({ kode: 'jaringan', status: 0 })
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  test('sinyal dari pemanggil tetap membatalkan', async () => {
+    ambil.mockImplementation((_, p) => gagalSaatBatal(p))
+    const pembatal = new AbortController()
+    const hasil = api.ambilKeadaan(K, pembatal.signal).catch((e) => e)
+    pembatal.abort()
+    expect(await hasil).toMatchObject({ kode: 'jaringan' })
+    expect(vi.getTimerCount()).toBe(0)
+  })
 })

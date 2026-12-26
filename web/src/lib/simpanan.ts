@@ -30,8 +30,24 @@ export function kunciHP(kode: string): string {
   const nama = `antre:hp:${kode}`
   const lama = simpanan.ambil(nama)
   if (lama !== null && POLA_KUNCI.test(lama)) return lama
+  return gantiKunciHP(kode)
+}
+
+/** Kunci baru untuk nomor berikutnya dari HP yang sama. */
+export function gantiKunciHP(kode: string): string {
   const acak = crypto.getRandomValues(new Uint8Array(32))
   const baru = Array.from(acak, (b) => b.toString(16).padStart(2, '0')).join('')
-  simpanan.simpan(nama, baru)
+  simpanan.simpan(`antre:hp:${kode}`, baru)
   return baru
+}
+
+const namaTukang = (kode: string) => `antre:tukang:${kode}`
+
+export const simpanKunciTukang = (kode: string, kunci: string): void => simpanan.simpan(namaTukang(kode), kunci)
+
+/** Kunci yang bentuknya rusak dibedakan: fetch menolaknya seolah-olah jaringan putus. */
+export function bacaKunciTukang(kode: string): { jenis: 'ada'; kunci: string } | { jenis: 'tidak_ada' | 'rusak' } {
+  const kunci = simpanan.ambil(namaTukang(kode))
+  if (kunci === null) return { jenis: 'tidak_ada' }
+  return POLA_KUNCI.test(kunci) ? { jenis: 'ada', kunci } : { jenis: 'rusak' }
 }
