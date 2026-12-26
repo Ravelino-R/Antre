@@ -5,11 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"log"
-	"net"
 	"os"
-	"path/filepath"
 	"reflect"
 	"slices"
 	"strings"
@@ -18,7 +15,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	embeddedpostgres "github.com/fergusstrange/embedded-postgres"
+	"github.com/Ravelino-R/Antre/server/internal/ujipg"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -30,44 +27,13 @@ func TestMain(m *testing.M) {
 
 // jalankanTes dipisah dari TestMain supaya defer tetap jalan sebelum os.Exit.
 func jalankanTes(m *testing.M) int {
-	if alamatUji = os.Getenv("DATABASE_UJI"); alamatUji != "" {
-		return m.Run()
-	}
-
-	dir, err := os.MkdirTemp("", "antre-pg-")
+	alamat, henti, err := ujipg.Mulai("antre_uji_antrean")
 	if err != nil {
 		log.Print(err)
 		return 1
 	}
-	defer os.RemoveAll(dir)
-
-	l, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		log.Print(err)
-		return 1
-	}
-	port := l.Addr().(*net.TCPAddr).Port
-	l.Close()
-
-	pg := embeddedpostgres.NewDatabase(embeddedpostgres.DefaultConfig().
-		Version("18.7.0").
-		Port(uint32(port)).
-		Encoding("UTF8").
-		Locale("C").
-		RuntimePath(filepath.Join(dir, "runtime")).
-		DataPath(filepath.Join(dir, "data")).
-		Logger(io.Discard))
-	if err := pg.Start(); err != nil {
-		log.Printf("menyalakan PostgreSQL uji: %v", err)
-		return 1
-	}
-	defer func() {
-		if err := pg.Stop(); err != nil {
-			log.Printf("mematikan PostgreSQL uji: %v", err)
-		}
-	}()
-
-	alamatUji = fmt.Sprintf("postgres://postgres:postgres@127.0.0.1:%d/postgres?sslmode=disable", port)
+	defer henti()
+	alamatUji = alamat
 	return m.Run()
 }
 
@@ -396,6 +362,25 @@ func TestLewati(t *testing.T) {
 	if len(k.Dilewati) != 0 || nomorKursi(k, 2) != 11 {
 		t.Errorf("dilewati = %v, kursi 2 = %d", k.Dilewati, nomorKursi(k, 2))
 	}
+}
+
+func TestAntreanKosong(t *testing.T) {
+	u := siapkan(t)
+	// Kursi 1 tetap terisi nomor 11; kursi 2 menghabiskan 12, 13, 14.
+	for range 3 {
+		n := nomorKursi(u.harus(u.g.Panggil(u.ctx, u.kode, u.kunci, 2)), 2)
+		u.harus(u.g.Selesai(u.ctx, u.kode, u.kunci, n))
+	}
+	b, err := json.Marshal(u.lihat())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(b), `"menunggu":[]`) {
+		t.Errorf("JSON = %s", b)
+	}
+	// Kursi terisi diperiksa sebelum antrean kosong.
+	_, err = u.g.Panggil(u.ctx, u.kode, u.kunci, 1)
+	u.salah(err, ErrKursi)
 }
 
 func TestKursi(t *testing.T) {
