@@ -11,6 +11,13 @@ on:
 permissions:
   contents: read
 
+# Run di main bergantian, supaya push lama tidak menimpa situs yang lebih baru.
+# Yang sedang berjalan tidak dibatalkan; yang masih antre digantikan yang terbaru.
+# Run lain punya grup sendiri.
+concurrency:
+  group: ${{ github.ref == 'refs/heads/main' && 'terbit-main' || github.run_id }}
+  cancel-in-progress: false
+
 jobs:
   server:
     name: Tes Go
@@ -138,9 +145,6 @@ jobs:
     permissions:
       pages: write
       id-token: write
-    concurrency:
-      group: pages
-      cancel-in-progress: false
     environment:
       name: github-pages
       url: ${{ steps.pages.outputs.page_url }}

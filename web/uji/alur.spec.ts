@@ -77,16 +77,10 @@ async function ketuk(tombol: Locator) {
   await tombol.click()
 }
 
-/** Dua ketukan di titik yang sama pada tombol ini; `antara` menunggu di antaranya. */
-async function ketukDuaKali(tombol: Locator, antara?: () => Promise<unknown>) {
-  const page = tombol.page()
+async function tengah(tombol: Locator) {
   await tombol.scrollIntoViewIfNeeded()
   const kotak = (await tombol.boundingBox())!
-  const titik = [kotak.x + kotak.width / 2, kotak.y + kotak.height / 2] as const
-  await page.mouse.click(...titik)
-  await antara?.()
-  await page.mouse.click(...titik)
-  return titik
+  return [kotak.x + kotak.width / 2, kotak.y + kotak.height / 2] as const
 }
 
 /** Permintaan yang mengubah antrean, dicatat dengan bagian alamat setelah kode. */
@@ -119,6 +113,7 @@ test('tukang cukur memanggil, HP berubah tanpa dimuat ulang', async ({ page, bro
 })
 
 test('HP offline melewatkan panggilan, lalu menampilkannya saat online lagi', async ({ browser, request, server }) => {
+  test.setTimeout(90_000) // sambung ulang bisa berjeda sampai 30 detik
   const demo = await buatDemo(request)
   await aksi(request, demo, ...habiskan)
   const { konteks, hp } = await hpBaru(browser, demo.kode)
@@ -131,7 +126,9 @@ test('HP offline melewatkan panggilan, lalu menampilkannya saat online lagi', as
   await server.hidup()
   await expect(hp.getByText('Menyambung ulang')).toBeVisible()
   await aksi(request, demo, 'kursi/2/panggil')
-  // Tanpa ini tes tidak membuktikan apa-apa: panggilan belum boleh sampai.
+  // Tanpa ini tes tidak membuktikan apa-apa. Server sudah hidup lagi, jadi percobaan
+  // sambung yang gagal sesudah panggilan berarti HP memang offline dan belum tahu.
+  await hp.waitForEvent('requestfailed', (r) => r.url() === toko(demo.kode))
   await expect(hp.getByRole('heading', { name: 'Anda berikutnya' })).toBeVisible()
 
   await konteks.setOffline(false)
@@ -147,7 +144,9 @@ test('ketuk "Ambil nomor" dua kali menghasilkan satu nomor', async ({ browser, r
     await new Promise((lanjut) => setTimeout(lanjut, 1_000))
     await r.continue()
   })
-  await ketukDuaKali(hp.getByRole('button', { name: 'Ambil nomor' }))
+  const titik = await tengah(hp.getByRole('button', { name: 'Ambil nomor' }))
+  await hp.mouse.click(...titik)
+  await hp.mouse.click(...titik)
 
   await expect(hp.getByRole('button', { name: 'Batalkan' })).toBeVisible()
   await expect(hp.getByText('A-015')).toBeVisible()
@@ -173,12 +172,31 @@ test('ketuk ganda "Tutup kursi" tidak melewati pelanggan di kursi lain', async (
   await tungguTombolSiap(page)
   const terkirim = catatPerubahan(page)
 
-  const titik = await ketukDuaKali(tutup, () => expect(page.getByRole('heading', { name: 'Kursi 1' })).toBeHidden())
+  const titik = await tengah(tutup)
+  // Ketukan kedua dikirim dari dalam halaman begitu kursi 1 hilang. Kalau ditunggu
+  // dari luar, mesin yang lambat bisa melewati masa tahan 600 ms.
+  const ketukanKedua = page.evaluate(
+    ([x, y]) =>
+      new Promise<string | null>((selesai) => {
+        const amati = new MutationObserver(() => {
+          if (document.getElementById('kursi-1')) return
+          amati.disconnect()
+          requestAnimationFrame(() => {
+            const kena = document.elementFromPoint(x, y) as HTMLElement
+            kena.click()
+            selesai(kena.textContent)
+          })
+        })
+        amati.observe(document.body, { childList: true, subtree: true })
+      }),
+    titik,
+  )
+  await page.mouse.click(...titik)
+  // Ketukan kedua memang jatuh di tombol "Lewati" yang naik ke tempat itu.
+  expect(await ketukanKedua).toBe('Lewati')
 
   await page.waitForTimeout(500) // memberi waktu permintaan yang tidak boleh ada
   expect(terkirim).toEqual(['kursi/1'])
-  // Ketukan kedua memang jatuh di tombol "Lewati" yang naik ke tempat itu.
-  expect(await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.textContent, titik)).toBe('Lewati')
   await expect(page.getByRole('region', { name: 'Kursi 2' }).getByText('A-012')).toBeVisible()
 })
 
@@ -204,6 +222,7 @@ test('TV mengumumkan panggilan baru, bukan keadaan awal', async ({ page, request
 })
 
 test('server mati lalu hidup lagi, HP pulih sendiri', async ({ browser, request, server }) => {
+  test.setTimeout(90_000) // sambung ulang bisa berjeda sampai 30 detik
   const demo = await buatDemo(request)
   await aksi(request, demo, ...habiskan)
   const { hp } = await hpBaru(browser, demo.kode)

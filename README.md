@@ -78,7 +78,7 @@ GitHub Actions ([`terbitkan.yml`](.github/workflows/terbitkan.yml)) menjalankan 
 ## Batasan demo
 
 - Server di paket gratis yang tidur saat sepi, dan berhenti kalau jatah bulanannya habis.
-- Demo ditolak setelah 24 jam. Datanya dihapus saat server menyala atau saat ada demo baru.
+- Demo ditolak setelah 24 jam. Datanya dihapus saat database pertama dipakai setelah server menyala, atau saat ada demo baru.
 - Tidak ada akun. Layar tukang cukur hanya bisa dipakai di browser yang membuat demonya.
 - 1 sampai 4 kursi, paling banyak 100 nomor dan 20 layar tersambung per demo, dan 10 demo baru per jam per alamat IP.
 - Tidak ada notifikasi. Pelanggan harus membuka halamannya untuk melihat posisi.
