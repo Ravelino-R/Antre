@@ -240,3 +240,36 @@ class GalatApi extends Error { kode: string; status: number }
 - [ ] **2.** Buat `barbershop()` di `bangunan.js` dengan tiang bergaris yang berputar (diam untuk `prefers-reduced-motion`), dan daftarkan di `pembuat`.
 - [ ] **3.** `npm.cmd test` dan `npm.cmd run build` → lulus. Periksa siang, malam, dan ukuran HP di browser.
 - [ ] **4. Commit**, lalu minta persetujuan Ravelino sebelum menerbitkan.
+
+### Task 9: Tampilan baru di layar pelanggan, tukang cukur, dan TV
+
+Mengganti arah "Karcis kertas" (lihat bagian Tampilan di rancangan). Contoh yang disetujui: `.superpowers/arah/modern-src.html`; warna, ukuran, dan gerak mengikuti contoh itu, kodenya tidak disalin mentah. Task 9 dan 10 dikerjakan sebelum situs terbit dan sebelum Task 8.
+
+**Files:** ubah `web/src/gaya.css`, `web/src/main.tsx` (huruf), `web/src/layar/{Pelanggan,TukangCukur,TV,PapanTV,bagian}.tsx`, `web/package.json`; buat `web/src/layar/Nomor.tsx`, `web/src/lib/tarik.ts`, `web/src/lib/bunyi.ts` beserta tesnya.
+
+**Interfaces (dipakai Task 10):**
+- `Nomor({ nomor }: { nomor: number | null })`: digit bergulir; teks "A-015" atau "Kosong" selalu ada untuk pembaca layar dan tes.
+- `Karcis({ sibuk, onAmbil }: { sibuk: boolean; onAmbil: () => void })`: tombol bernama "Ambil nomor", ditarik atau ditekan.
+- `Jalur({ depan, saya }: { depan: number[]; saya: number })`: nomor di depan lalu "Anda", bergeser maju.
+- `lepas(jarak: number): boolean` di `tarik.ts`: `true` mulai 56 px.
+- `buatBunyi(): { nyala: boolean; alih(): void; panggil(): void }` di `bunyi.ts`.
+
+- [ ] **Step 1:** Tes gagal dulu: `lepas(55) === false`, `lepas(56) === true`; `panggil()` tidak membuat AudioContext selama bunyi mati; Nomor memuat teks "A-015" dan "Kosong".
+- [ ] **Step 2:** Token dan gaya baru; hapus Newsreader dan League Gothic beserta gaya yang tidak lagi dipakai. Kuning hanya pada panggilan.
+- [ ] **Step 3:** Pelanggan: nama (boleh kosong) di atas karcis. Karcis lepas saat ditarik atau ditekan, menunggu jawaban server, dan kembali ke tempatnya dengan pesan kalau gagal. Setelah itu nomor, posisi, jalur, dan "Batalkan". Dipanggil: layar penuh kuning, dan getar hanya saat status berubah menjadi dipanggil, bukan saat halaman dibuka.
+- [ ] **Step 4:** Tukang cukur: satu baris per kursi, daftar tunggu dan yang dilewati, dan semua tindakan lama tetap ada. Nomor bergerak ke kursi hanya setelah server menjawab.
+- [ ] **Step 5:** TV: kartu kursi, tombol bunyi (mati sejak awal, bunyi hanya untuk panggilan baru), QR tetap terbaca dari jauh. Kuning mengikuti aturan lama: panggilan yang tiba di TV itu.
+- [ ] **Step 6:** Semua aturan ketuk ganda, sambung ulang, dan pesan galat tetap berlaku. Vitest, build, dan Playwright lulus.
+- [ ] **Step 7:** Commit `tampilan baru yang lebih sederhana dan interaktif`.
+
+### Task 10: Beranda yang bisa dimainkan
+
+**Files:** ubah `web/src/layar/Beranda.tsx`, `web/uji/alur.spec.ts`, `README.md`, `docs/gambar/`; buat `web/src/lib/simulasi.ts`, `web/src/layar/Panggung.tsx` beserta tesnya; hapus `lib/demo.ts` bagian contoh kalau tidak lagi dipakai.
+
+**Interfaces:** memakai komponen Task 9. `simulasi.ts`: `mulai(): Simulasi`, `ambil(s)`, `panggil(s, kursi)`, `selesai(s, kursi)`, `panduan(s): string`, semuanya fungsi murni yang mengembalikan keadaan baru.
+
+- [ ] **Step 1:** Tes gagal dulu: mulai = kursi 1 berisi 11, kursi 2 kosong, menunggu 12, 13, 14; `ambil` memberi 15 dan hanya sekali; `panggil` mengambil nomor terkecil dan menolak kursi terisi atau antrean kosong; `panduan` sesuai tiap keadaan.
+- [ ] **Step 2:** Panggung tiga layar seperti contoh; di HP tersusun TV, HP, tukang cukur. Diberi keterangan bahwa ini simulasi. Tidak pernah memanggil server.
+- [ ] **Step 3:** "Coba demo" dan semua keadaan server (menyiapkan, membuka, istirahat, galat) tetap jalan. "Cara mencoba" diringkas.
+- [ ] **Step 4:** Tes Playwright: menarik karcis dengan mouse, lalu memanggil sampai "Giliran Anda", tanpa permintaan ke `/api/`.
+- [ ] **Step 5:** README dan gambar memakai tampilan baru. Vitest, build, dan Playwright lulus. Commit `beranda yang bisa dimainkan`.

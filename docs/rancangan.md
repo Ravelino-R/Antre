@@ -33,7 +33,7 @@ Butir bertanda **(usulan)** adalah pilihan saya yang belum dibahas di percakapan
  [Batalkan]               Dilewati: 009   [Panggil ulang]
 ```
 
-1. **Beranda:** penjelasan singkat dan tombol "Coba demo", yang membuat barbershop contoh dan membuka layar tukang cukur.
+1. **Beranda:** penjelasan singkat, tombol "Coba demo" yang membuat barbershop contoh dan membuka layar tukang cukur, dan simulasi tiga layar yang bisa dimainkan.
 2. **Tukang cukur:** kursi, daftar tunggu, daftar yang dilewati, serta tautan dan QR untuk dibuka di perangkat lain.
 3. **TV:** nomor yang sedang dipanggil di tiap kursi, dan QR untuk mengambil nomor.
 4. **Pelanggan:** ambil nomor, lalu lihat posisi dan perkiraan waktu.
@@ -88,12 +88,20 @@ Daftar layar yang tersambung disimpan di memori server. Itu cukup karena Railway
 
 ## Tampilan
 
-**Pilihan Ravelino (2026-12-26): B, Karcis kertas.** Dua arah lain yang ditunjukkan adalah "Cetak tumpang" (blok oranye dan toska) dan "Malam merah" (latar hitam, panggilan merah).
+**Pilihan Ravelino (2026-12-26): simple-modern dan lebih interaktif**, setelah mencoba versi "Karcis kertas" di komputer. Contoh yang disetujui menampilkan ketiga layar yang bisa dimainkan.
 
-- Papan cokelat dengan lembar kertas putih. Nomor pelanggan tampil sebagai karcis dengan tepi sobekan.
-- Kuning terang berarti "dipanggil" dan tombol utama, tidak dipakai untuk hiasan lain.
-- Angka memakai League Gothic, teks memakai Newsreader. Keduanya disimpan di situs sendiri.
-- Tombol kertas dengan bayangan tegas. Lembar di HP dan TV boleh sedikit miring; layar tukang cukur lurus supaya cepat dipakai.
+- Latar abu terang, permukaan putih, tinta hampir hitam. Tidak ada papan cokelat, lembar miring, atau bayangan tebal.
+- Kuning terang hanya berarti "dipanggil". Tombol utama berwarna hitam.
+- Satu huruf, Onest, disimpan di situs sendiri.
+- Tulisan sesedikit mungkin.
+
+**Interaksi:**
+
+- **Beranda** memuat HP, TV, dan tukang cukur yang bisa dimainkan di satu halaman. Ini simulasi di browser, tanpa server. "Coba demo" tetap membuat demo sungguhan.
+- **Karcis** ditarik ke bawah untuk mengambil nomor. Menekannya, atau memakai papan ketik, juga bisa.
+- **Antrean** terlihat maju: orang di depan bergeser, dan digit nomor bergulir saat berganti.
+- **Panggilan** memenuhi HP dan kartu TV dengan kuning. TV punya tombol bunyi yang mati sejak awal. HP bergetar kalau perangkatnya mendukung.
+- Semua gerak mati kalau pengguna memilih gerak minimal. Tidak ada informasi yang hanya disampaikan lewat gerak, bunyi, atau warna.
 
 ## Susunan teknis
 
