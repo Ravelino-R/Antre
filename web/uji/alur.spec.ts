@@ -236,3 +236,211 @@ test('server mati lalu hidup lagi, HP pulih sendiri', async ({ browser, request,
   await aksi(request, demo, 'kursi/2/panggil')
   await expect(hp.getByRole('heading', { name: 'Giliran Anda, Kursi 2' })).toBeVisible()
 })
+
+/** Menarik dari tengah tombol sejauh `jarak` px ke bawah, lalu melepasnya. */
+async function tarikMouse(tombol: Locator, jarak: number) {
+  const [x, y] = await tengah(tombol)
+  await tombol.page().mouse.move(x, y)
+  await tombol.page().mouse.down()
+  await tombol.page().mouse.move(x, y + jarak, { steps: 6 })
+  await tombol.page().mouse.up()
+}
+
+async function tarikJari(tombol: Locator, jarak: number) {
+  const [x, y] = await tengah(tombol)
+  const cdp = await tombol.page().context().newCDPSession(tombol.page())
+  const kirim = (type: 'touchStart' | 'touchMove' | 'touchEnd', titik: { x: number; y: number }[]) =>
+    cdp.send('Input.dispatchTouchEvent', { type, touchPoints: titik })
+  await kirim('touchStart', [{ x, y }])
+  for (let i = 1; i <= 6; i++) await kirim('touchMove', [{ x, y: y + (jarak * i) / 6 }])
+  await kirim('touchEnd', [])
+}
+
+test('karcis: tarikan pendek atau ke samping tidak mengambil nomor', async ({ browser, request }) => {
+  const demo = await buatDemo(request)
+  const { hp } = await hpBaru(browser, demo.kode)
+  const terkirim = catatPerubahan(hp)
+  const karcis = hp.getByRole('button', { name: 'Ambil nomor' })
+  await tarikMouse(karcis, 50)
+  await tarikJari(karcis, 50)
+  const [x, y] = await tengah(karcis)
+  await hp.mouse.move(x, y)
+  await hp.mouse.down()
+  await hp.mouse.move(x + 60, y, { steps: 4 })
+  await hp.mouse.up()
+  await hp.waitForTimeout(500) // memberi waktu permintaan yang tidak boleh ada
+  expect(terkirim).toEqual([])
+  // Tarikan jari tidak diikuti klik; papan ketik sesudahnya tetap berfungsi.
+  await tarikJari(karcis, 30)
+  await karcis.press('Enter')
+  await expect(hp.getByText('A-015')).toBeVisible()
+  expect(terkirim).toEqual(['nomor'])
+})
+
+const caraAmbil: [string, (hp: Page) => Promise<void>][] = [
+  ['ditarik dengan mouse', (hp) => tarikMouse(hp.getByRole('button', { name: 'Ambil nomor' }), 80)],
+  ['ditarik dengan jari', (hp) => tarikJari(hp.getByRole('button', { name: 'Ambil nomor' }), 80)],
+  ['diketuk jari', (hp) => hp.getByRole('button', { name: 'Ambil nomor' }).tap()],
+  ['Enter', (hp) => hp.getByRole('button', { name: 'Ambil nomor' }).press('Enter')],
+  ['spasi', (hp) => hp.getByRole('button', { name: 'Ambil nomor' }).press('Space')],
+  ['Enter di kolom nama', (hp) => hp.getByLabel('Nama panggilan').press('Enter')],
+]
+for (const [cara, lakukan] of caraAmbil) {
+  test(`karcis ${cara}: tepat satu nomor, dan namanya ikut`, async ({ browser, request }) => {
+    const demo = await buatDemo(request)
+    const { hp } = await hpBaru(browser, demo.kode)
+    const terkirim = catatPerubahan(hp)
+    await hp.getByLabel('Nama panggilan').fill('Si Uji')
+    await lakukan(hp)
+    await expect(hp.getByRole('heading', { name: '3 orang lagi' })).toBeVisible()
+    await hp.waitForTimeout(500) // memberi waktu permintaan kedua yang tidak boleh ada
+    expect(terkirim).toEqual(['nomor'])
+    expect(await menunggu(request, demo.kode)).toBe(4)
+    const nama = await request.get(`${toko(demo.kode)}/nama`, { headers: { Authorization: `Bearer ${demo.kunci}` } })
+    expect((await nama.json())[15]).toBe('Si Uji')
+  })
+}
+
+test('karcis kembali dengan pesan saat gagal, lalu bisa ditarik lagi', async ({ browser, request }) => {
+  const demo = await buatDemo(request)
+  const { hp } = await hpBaru(browser, demo.kode)
+  const karcis = hp.getByRole('button', { name: 'Ambil nomor' })
+  let gagalkan = () => {}
+  await hp.route('**/nomor', async (r) => {
+    await new Promise<void>((lanjut) => (gagalkan = lanjut))
+    await r.abort()
+  })
+  await tarikMouse(karcis, 80)
+  await expect(hp.getByRole('status').filter({ hasText: 'Mengambil nomor' })).toBeVisible()
+  await expect(karcis).toBeDisabled()
+  gagalkan()
+  await expect(hp.getByRole('alert')).toHaveText('Server tidak bisa dihubungi.')
+  await expect(karcis).toBeEnabled()
+  await expect(karcis).toBeInViewport()
+  await hp.unroute('**/nomor')
+  await tungguTombolSiap(hp)
+  await tarikMouse(karcis, 80)
+  await expect(hp.getByText('A-015')).toBeVisible()
+  expect(await menunggu(request, demo.kode)).toBe(4)
+})
+
+test('jawaban lambat: ketukan ulang di karcis tidak membatalkan nomor', async ({ browser, request }) => {
+  const demo = await buatDemo(request)
+  const { hp } = await hpBaru(browser, demo.kode)
+  const terkirim = catatPerubahan(hp)
+  await hp.route('**/nomor', async (r) => {
+    await new Promise((lanjut) => setTimeout(lanjut, 1_000)) // lebih lama dari kunci ketukan pertama
+    await r.continue()
+  })
+  // Begitu "Batalkan" muncul, ketukan yang terlambat jatuh tepat di atasnya.
+  const terlambat = hp.evaluate(
+    () =>
+      new Promise<void>((selesai) => {
+        new MutationObserver((_, amati) => {
+          const batal = document.querySelector<HTMLElement>('[data-tombol="batalkan"]')
+          if (!batal) return
+          amati.disconnect()
+          requestAnimationFrame(() => {
+            batal.click()
+            selesai()
+          })
+        }).observe(document.body, { childList: true, subtree: true })
+      }),
+  )
+  await hp.getByRole('button', { name: 'Ambil nomor' }).click()
+  await terlambat
+  await hp.waitForTimeout(500)
+  expect(terkirim).toEqual(['nomor'])
+  expect(await menunggu(request, demo.kode)).toBe(4)
+})
+
+test('HP bergetar saat dipanggil, bukan saat halaman dibuka', async ({ browser, request }) => {
+  const demo = await buatDemo(request)
+  await aksi(request, demo, ...habiskan)
+  const { hp } = await hpBaru(browser, demo.kode)
+  await hp.addInitScript(() => {
+    const getar: unknown[] = []
+    Object.assign(window, { getar })
+    navigator.vibrate = (pola) => getar.push(pola) > 0
+  })
+  await hp.reload()
+  const getaran = () => hp.evaluate(() => (window as unknown as { getar: unknown[] }).getar.length)
+  await ambilNomor(hp)
+  expect(await getaran()).toBe(0)
+  await aksi(request, demo, 'kursi/2/panggil')
+  await expect(hp.getByRole('heading', { name: 'Giliran Anda, Kursi 2' })).toBeVisible()
+  expect(await getaran()).toBe(1)
+  await hp.reload()
+  await expect(hp.getByRole('heading', { name: 'Giliran Anda, Kursi 2' })).toBeVisible()
+  expect(await getaran()).toBe(0)
+})
+
+/** AudioContext tiruan yang mencatat kapan nada mulai. `resume` menggantung kalau tidak diizinkan. */
+const palsukanSuara = (page: Page, boleh: boolean) =>
+  page.addInitScript((boleh) => {
+    const nada: number[] = []
+    const simpul = () => ({
+      frequency: {},
+      gain: { setValueAtTime() {}, exponentialRampToValueAtTime() {} },
+      connect: (tujuan: unknown) => tujuan,
+      start: (kapan: number) => nada.push(kapan),
+      stop() {},
+    })
+    Object.assign(window, {
+      nada,
+      AudioContext: class {
+        state = 'suspended'
+        currentTime = 0
+        createOscillator = simpul
+        createGain = simpul
+        async resume() {
+          if (!boleh) return new Promise(() => {})
+          this.state = 'running'
+        }
+      },
+    })
+  }, boleh)
+
+test('TV: bunyi mati sejak awal, dan sekali untuk satu pembaruan walaupun dua kursi berubah', async ({ page, request }) => {
+  const demo = await buatDemo(request)
+  await aksi(request, demo, 'nomor/11/selesai')
+  await palsukanSuara(page, true)
+  // Siaran diganti keadaan yang diatur tes, supaya dua kursi berubah dalam satu pembaruan.
+  let k = await (await request.get(toko(demo.kode))).json()
+  await page.route(toko(demo.kode), (r) => r.fulfill({ json: k, headers: { 'Access-Control-Allow-Origin': '*' } }))
+  await page.route('**/langsung', (r) =>
+    r.fulfill({
+      contentType: 'text/event-stream',
+      headers: { 'Access-Control-Allow-Origin': '*' },
+      body: `data: ${JSON.stringify(k)}\n\n`,
+    }),
+  )
+  const nada = () => page.evaluate(() => (window as unknown as { nada: number[] }).nada)
+  const panggil = (a: number | null, b: number | null) => {
+    k = { ...k, versi: k.versi + 1, kursi: k.kursi.map((c: object, i: number) => ({ ...c, nomor: i === 0 ? a : i === 1 ? b : null })) }
+  }
+  const pengumuman = page.locator('[aria-live="assertive"]')
+  await page.goto(`#/tv/${demo.kode}`)
+  await expect(page.getByRole('button', { name: 'Nyalakan bunyi' })).toBeVisible()
+
+  panggil(12, null)
+  await expect(pengumuman).toHaveText('Nomor A-012, silakan ke kursi 1.', { timeout: 20_000 })
+  expect(await nada()).toEqual([])
+
+  await page.getByRole('button', { name: 'Nyalakan bunyi' }).click()
+  await expect(page.getByRole('button', { name: 'Matikan bunyi' })).toBeVisible()
+  expect(await nada()).toEqual([])
+  panggil(13, 14)
+  await expect(pengumuman).toHaveText('Nomor A-013, silakan ke kursi 1. Nomor A-014, silakan ke kursi 2.', { timeout: 20_000 })
+  expect(await nada()).toEqual([0, 0.18]) // satu bunyi: dua nada berurutan
+})
+
+test('TV: tombol bunyi tidak mengaku menyala kalau browser menahannya', async ({ page, request }) => {
+  const demo = await buatDemo(request)
+  await palsukanSuara(page, false)
+  await page.goto(`#/tv/${demo.kode}`)
+  await page.getByRole('button', { name: 'Nyalakan bunyi' }).click()
+  await aksi(request, demo, 'kursi/2/panggil')
+  await expect(page.locator('[aria-live="assertive"]')).toHaveText('Nomor A-012, silakan ke kursi 2.')
+  await expect(page.getByRole('button', { name: 'Nyalakan bunyi' })).toBeVisible()
+})

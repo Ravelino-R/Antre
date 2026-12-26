@@ -60,7 +60,7 @@ export function Beranda() {
           cukur memanggil.
         </p>
         <div className="mulai">
-          <Tombol utama sibuk={!istirahat && membuka} onClick={istirahat ? bangunkanServer : cobaDemo}>
+          <Tombol gaya="utama" sibuk={!istirahat && membuka} onClick={istirahat ? bangunkanServer : cobaDemo}>
             {istirahat ? 'Coba lagi' : 'Coba demo'}
           </Tombol>
           <div role="status">

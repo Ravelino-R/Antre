@@ -10,8 +10,7 @@
     "lokal": "node uji/lokal.ts"
   },
   "dependencies": {
-    "@fontsource-variable/newsreader": "^6.0.0",
-    "@fontsource/league-gothic": "^6.0.0",
+    "@fontsource-variable/onest": "^6.0.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "uqr": "^0.1.3"

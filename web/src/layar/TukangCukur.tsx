@@ -3,9 +3,12 @@ import { flushSync } from 'react-dom'
 import { aturKursi, daftarNama, GalatApi, lewati, panggil, selesai, type Keadaan } from '../lib/api.ts'
 import { alamatLayar } from '../lib/rute.ts'
 import { bacaKunciTukang } from '../lib/simpanan.ts'
-import { label, sisaMenit, statusNomor, tanpaNama, teksTunggu } from '../lib/tampil.ts'
+import { label, tanpaNama } from '../lib/tampil.ts'
 import { Pengganti, Pesan, QR, Sambungan, Tombol } from './bagian.tsx'
-import { useAntrean, useGerbang, useJudul, useKini, useTahanGeser } from './pakai.ts'
+import { Nomor } from './Nomor.tsx'
+import { useAntrean, useGerbang, useGeser, useJudul, useTahanGeser } from './pakai.ts'
+
+const MAKS_TUNGGU = 12 // selebihnya dibuka dengan satu tombol, supaya daftar di bawahnya tetap terjangkau
 
 const KunciSalah = () => (
   <Pesan judul="Kunci layar ini tidak cocok" tautan="Coba demo">
@@ -60,19 +63,20 @@ function Meja({ kode, kunci }: { kode: string; kunci: string }) {
   const { sibuk, gerbang } = useGerbang()
   const wadah = useRef<HTMLElement>(null)
   const periksaGeser = useTahanGeser(wadah, gerbang)
-  const kini = useKini()
+  useGeser(wadah)
+  const [semua, setSemua] = useState(false)
   // Di HP tombol memanggil lebih penting; di layar lebar keduanya muat.
   const [tautan, setTautan] = useState(() => matchMedia('(min-width: 50rem)').matches)
 
   if (kunciSalah) return <KunciSalah />
   if (!kiriman || sambungan === 'berakhir') return <Pengganti status={sambungan} />
 
-  const { keadaan, tiba } = kiriman
+  const { keadaan } = kiriman
   const buka = keadaan.kursi.filter((c) => c.buka)
   const tutup = keadaan.kursi.filter((c) => !c.buka)
   const kosong = buka.find((c) => c.nomor === null)
   const berikutnya = keadaan.menunggu.at(0)
-  const denganNama = (nomor: number) => (nama[nomor] ? `${label(nomor)}, ${nama[nomor]}` : label(nomor))
+  const sisa = keadaan.menunggu.length - MAKS_TUNGGU
 
   // `tempat` adalah kunci gerbang dan letak pesan galat. `fokus` dipakai kalau tombolnya hilang.
   // `tombol` sama dengan data-tombol dan menyebut aksinya, jadi tombol yang berganti arti dianggap baru.
@@ -106,7 +110,7 @@ function Meja({ kode, kunci }: { kode: string; kunci: string }) {
       <header className="atas">
         <h1>Barbershop contoh</h1>
         <Sambungan status={sambungan} />
-        <Tombol aria-expanded={tautan} aria-controls="tautan" onClick={() => setTautan(!tautan)}>
+        <Tombol gaya="tipis" aria-expanded={tautan} aria-controls="tautan" onClick={() => setTautan(!tautan)}>
           Tautan dan QR
         </Tombol>
       </header>
@@ -134,29 +138,28 @@ function Meja({ kode, kunci }: { kode: string; kunci: string }) {
         </div>
       </section>
 
-      <div className="meja-kursi">
+      <div className="lembar">
         {buka.length === 0 && <p>Semua kursi tutup. Buka satu kursi untuk mulai memanggil.</p>}
         {buka.map(({ kursi, nomor }) => {
           const tempat = `kursi-${kursi}`
           const utama = `utama-${kursi}`
           const sedang = sibuk.has(tempat)
           return (
-            <section key={kursi} className="lembar kursi" aria-labelledby={tempat}>
+            <section key={kursi} className="baris" aria-labelledby={tempat}>
               <h2 id={tempat}>Kursi {kursi}</h2>
-              <p className="nomor">{nomor === null ? 'Kosong' : label(nomor)}</p>
-              {nomor !== null && <p className="nama">{nama[nomor]}</p>}
-              {nomor === null && (
-                <p className="nama">
-                  {berikutnya ? `Berikutnya ${denganNama(berikutnya.nomor)}` : 'Belum ada yang menunggu'}
-                </p>
-              )}
+              <p className="isi">
+                <span data-n={nomor ?? undefined}>
+                  <Nomor nomor={nomor} />
+                </span>
+                {nomor !== null && <span className="nama">{nama[nomor]}</span>}
+              </p>
               {/* key membuat tombol di tempat yang sama tetap elemen yang sama, jadi fokusnya bertahan. */}
               {nomor === null ? (
-                <div className="tombol-tombol" key="tombol">
+                <div className="sepasang" key="tombol">
                   <Tombol
                     key="utama"
                     id={utama}
-                    utama
+                    gaya="utama"
                     sibuk={sedang}
                     nonaktif={!berikutnya}
                     data-tombol={`${tempat}:panggil`}
@@ -167,6 +170,7 @@ function Meja({ kode, kunci }: { kode: string; kunci: string }) {
                   {buka.length > 1 && (
                     <Tombol
                       key="kedua"
+                      gaya="tipis"
                       sibuk={sedang}
                       data-tombol={`${tempat}:tutup`}
                       onClick={() =>
@@ -180,11 +184,10 @@ function Meja({ kode, kunci }: { kode: string; kunci: string }) {
                   )}
                 </div>
               ) : (
-                <div className="tombol-tombol" key="tombol">
+                <div className="sepasang" key="tombol">
                   <Tombol
                     key="utama"
                     id={utama}
-                    utama
                     sibuk={sedang}
                     data-tombol={`${tempat}:selesai-${nomor}`}
                     onClick={() =>
@@ -197,6 +200,7 @@ function Meja({ kode, kunci }: { kode: string; kunci: string }) {
                   </Tombol>
                   <Tombol
                     key="kedua"
+                    gaya="tipis"
                     sibuk={sedang}
                     data-tombol={`${tempat}:lewati-${nomor}`}
                     onClick={() =>
@@ -213,54 +217,55 @@ function Meja({ kode, kunci }: { kode: string; kunci: string }) {
             </section>
           )
         })}
+        {tutup.length > 0 && (
+          <div className="tutup">
+            {tutup.map(({ kursi }) => (
+              <Tombol
+                key={kursi}
+                id={`buka-${kursi}`}
+                gaya="tipis"
+                sibuk={sibuk.has('buka')}
+                data-tombol={`buka-${kursi}`}
+                onClick={() =>
+                  jalankan('buka', `buka-${kursi}`, `utama-${kursi}`,
+                    () => aturKursi(kode, kunci, kursi, true)
+                  )
+                }
+              >
+                Buka kursi {kursi}
+              </Tombol>
+            ))}
+            {pesanGalat('buka')}
+          </div>
+        )}
       </div>
 
-      {tutup.length > 0 && (
-        <div className="tombol-tombol">
-          {tutup.map(({ kursi }) => (
-            <Tombol
-              key={kursi}
-              id={`buka-${kursi}`}
-              sibuk={sibuk.has('buka')}
-              data-tombol={`buka-${kursi}`}
-              onClick={() =>
-                jalankan('buka', `buka-${kursi}`, `utama-${kursi}`,
-                  () => aturKursi(kode, kunci, kursi, true)
-                )
-              }
-            >
-              Buka kursi {kursi}
-            </Tombol>
+      <section className="lembar">
+        <h2>Menunggu</h2>
+        {keadaan.menunggu.length === 0 && <p>Belum ada yang menunggu.</p>}
+        <ul className="tunggu">
+          {keadaan.menunggu.slice(0, semua ? undefined : MAKS_TUNGGU).map(({ nomor }) => (
+            <li key={nomor} className="orang" data-n={nomor}>
+              <b>{label(nomor)}</b>
+              {nama[nomor] && <span className="nama">{nama[nomor]}</span>}
+            </li>
           ))}
-          {pesanGalat('buka')}
-        </div>
-      )}
+        </ul>
+        {sisa > 0 && (
+          <Tombol gaya="tipis" aria-expanded={semua} onClick={() => setSemua(!semua)}>
+            {semua ? 'Ringkas' : `${sisa} lagi`}
+          </Tombol>
+        )}
+      </section>
 
-      <div className="meja-daftar">
-        <section className="lembar">
-          <h2>Menunggu</h2>
-          {keadaan.menunggu.length === 0 && <p>Belum ada yang menunggu.</p>}
-          <ul>
-            {keadaan.menunggu.map(({ nomor }) => {
-              const s = statusNomor(keadaan, nomor)
-              return (
-                <li key={nomor}>
-                  <b>{label(nomor)}</b>
-                  <span className="nama">{nama[nomor]}</span>
-                  <span>{s.jenis === 'menunggu' && teksTunggu(sisaMenit(s.menit, tiba, kini))}</span>
-                </li>
-              )
-            })}
-          </ul>
-        </section>
+      {keadaan.dilewati.length > 0 && (
         <section className="lembar">
           <h2>Dilewati</h2>
-          {keadaan.dilewati.length === 0 && <p>Tidak ada yang dilewati.</p>}
-          {keadaan.dilewati.length > 0 && !kosong && <p>Selesaikan satu kursi dulu untuk memanggil ulang.</p>}
+          {!kosong && <p>Selesaikan satu kursi dulu untuk memanggil ulang.</p>}
           <ul>
             {keadaan.dilewati.map((nomor) => (
-              <li key={nomor}>
-                <b>{label(nomor)}</b>
+              <li key={nomor} className="lewat">
+                <b data-n={nomor}>{label(nomor)}</b>
                 <span className="nama">{nama[nomor]}</span>
                 <Tombol
                   aria-label={`Panggil ulang ${label(nomor)}`}
@@ -279,9 +284,9 @@ function Meja({ kode, kunci }: { kode: string; kunci: string }) {
               </li>
             ))}
           </ul>
-          {pesanGalat('ulang')}
         </section>
-      </div>
+      )}
+      {pesanGalat('ulang')}
     </main>
   )
 }

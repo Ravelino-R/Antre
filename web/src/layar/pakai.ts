@@ -72,6 +72,37 @@ export function useTahanGeser(wadah: RefObject<HTMLElement | null>, gerbang: Ger
   return periksa
 }
 
+export const gerakMinimal = () => matchMedia('(prefers-reduced-motion: reduce)').matches
+
+/**
+ * Elemen ber-`data-n` meluncur dari letak lamanya, juga kalau nomor itu pindah ke
+ * elemen lain. Hanya gambarnya yang bergerak: tata letak dan tombol langsung di
+ * tempat akhirnya, dan elemen yang meluncur tidak menerima ketukan (lihat gaya.css).
+ */
+export function useGeser(wadah: RefObject<HTMLElement | null>) {
+  const letak = useRef<ReadonlyMap<string, { x: number; y: number; huruf: number }>>(new Map())
+  useLayoutEffect(() => {
+    const lama = letak.current
+    const elemen = Array.from(wadah.current?.querySelectorAll<HTMLElement>('[data-n]') ?? [])
+    const ukuran = (e: HTMLElement) => parseFloat(getComputedStyle(e).fontSize)
+    const kini = new Map(elemen.map((e) => [e.dataset.n!, { x: e.offsetLeft, y: e.offsetTop, huruf: ukuran(e) }]))
+    letak.current = kini
+    if (lama.size === 0 || gerakMinimal()) return
+    const easing = 'cubic-bezier(0.16, 1, 0.3, 1)'
+    for (const e of elemen) {
+      const dulu = lama.get(e.dataset.n!)
+      const { x, y, huruf } = kini.get(e.dataset.n!)!
+      if (!dulu) {
+        e.animate([{ opacity: 0, transform: 'translateY(8px)' }, {}], { duration: 320, easing })
+      } else if (dulu.x !== x || dulu.y !== y) {
+        const dari = `translate(${dulu.x - x}px, ${dulu.y - y}px) scale(${dulu.huruf / huruf})`
+        // 'add': geseran yang belum selesai dilanjutkan, tidak melompat.
+        e.animate([{ transform: dari }, { transform: 'none' }], { duration: 520, easing, composite: 'add' })
+      }
+    }
+  })
+}
+
 /** true setelah `ms` berlalu selama `aktif`. */
 export function useSetelah(aktif: boolean, ms: number): boolean {
   const [lewat, setLewat] = useState(false)

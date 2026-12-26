@@ -10,9 +10,10 @@ import {
   tampilanKarcis,
   type TampilanKarcis,
 } from '../lib/karcis.ts'
-import { label, sisaMenit, teksTunggu } from '../lib/tampil.ts'
-import { Pengganti, Sambungan, Tombol } from './bagian.tsx'
-import { useAntrean, useGerbang, useJudul, useKini } from './pakai.ts'
+import { sisaMenit, teksTunggu } from '../lib/tampil.ts'
+import { Jalur, Karcis, Pengganti, Sambungan, Tombol } from './bagian.tsx'
+import { Nomor } from './Nomor.tsx'
+import { gerakMinimal, useAntrean, useGerbang, useJudul, useKini, useTahanGeser } from './pakai.ts'
 
 type Bernomor = Exclude<TampilanKarcis, { jenis: 'formulir' }>
 
@@ -33,6 +34,9 @@ function kepala(t: Bernomor): string {
   }
 }
 
+/** Karcis sempat terlihat lepas, walaupun server menjawab lebih cepat dari geraknya. */
+const karcisLepas = () => new Promise((lanjut) => setTimeout(lanjut, gerakMinimal() ? 0 : 260))
+
 export function Pelanggan({ kode }: { kode: string }) {
   const { kiriman, sambungan, pakai, kabari } = useAntrean(kode)
   const [karcis, setKarcis] = useState(() => bacaKarcis(kode))
@@ -40,11 +44,14 @@ export function Pelanggan({ kode }: { kode: string }) {
   const { sibuk, gerbang } = useGerbang()
   const kini = useKini()
   const judul = useRef<HTMLHeadingElement>(null)
+  const formulir = useRef<HTMLFormElement>(null)
+  const wadah = useRef<HTMLElement>(null)
+  useTahanGeser(wadah, gerbang) // "Batalkan" bisa muncul di tempat karcis tadi, dan sebaliknya
 
   const t = tampilanKarcis(karcis, kiriman?.keadaan ?? null)
   useJudul(`${t.jenis === 'formulir' ? 'Ambil nomor' : kepala(t)} - Antre`)
 
-  const jalankan = (aksi: () => ReturnType<typeof ambil>) =>
+  const jalankan = (aksi: () => ReturnType<typeof ambil>, tombol?: string) =>
     gerbang('hp', async () => {
       setGalat('')
       try {
@@ -57,8 +64,9 @@ export function Pelanggan({ kode }: { kode: string }) {
         if (e instanceof GalatApi && (e.status === 410 || e.status === 404)) kabari('berakhir')
       }
       setKarcis(bacaKarcis(kode))
-    })
-  const mintaNomor = (nama: string) => jalankan(() => ambil(kode, nama))
+    }, tombol)
+  const mintaNomor = (nama: string, tombol?: string) =>
+    jalankan(async () => (await Promise.all([ambil(kode, nama), karcisLepas()]))[0], tombol)
 
   // Jawaban yang hilang diulang sendiri; kuncinya sama, jadi nomornya juga sama.
   const tertunda = karcis.tahap === 'minta' && sambungan === 'tersambung' ? karcis.nama : null
@@ -90,6 +98,14 @@ export function Pelanggan({ kode }: { kode: string }) {
     ditekan.current = false
   }, [t.jenis])
 
+  // Hanya saat giliran tiba selagi halaman terbuka; "memuat" berarti halaman baru dibuka.
+  const jenisLalu = useRef(t.jenis)
+  useEffect(() => {
+    const lalu = jenisLalu.current
+    jenisLalu.current = t.jenis
+    if (t.jenis === 'dipanggil' && lalu !== 'dipanggil' && lalu !== 'memuat') navigator.vibrate?.([80, 60, 80])
+  }, [t.jenis])
+
   if (!kiriman || sambungan === 'berakhir') return <Pengganti status={sambungan} />
 
   const { keadaan, tiba } = kiriman
@@ -99,103 +115,106 @@ export function Pelanggan({ kode }: { kode: string }) {
       {galat}
     </p>
   )
-  const atas = (
-    <header className="atas">
-      <p>Barbershop contoh</p>
-      <Sambungan status={sambungan} />
-    </header>
-  )
-
-  if (t.jenis === 'formulir') {
-    const banyak = keadaan.menunggu.length
-    return (
-      <main className="hp">
-        {atas}
-        <h1 ref={judul} tabIndex={-1}>
-          Ambil nomor
-        </h1>
-        <p>{banyak === 0 ? 'Belum ada yang menunggu.' : `${banyak} orang sedang menunggu.`}</p>
-        <form
-          className="lembar"
-          onSubmit={(e) => {
-            e.preventDefault()
-            ditekan.current = true
-            void mintaNomor(String(new FormData(e.currentTarget).get('nama') ?? '').trim())
-          }}
-        >
-          <label htmlFor="nama">Nama panggilan</label>
-          <input
-            id="nama"
-            name="nama"
-            defaultValue={t.nama}
-            maxLength={30}
-            autoComplete="off"
-            aria-describedby="petunjuk-nama"
-          />
-          <p id="petunjuk-nama">Pakai nama rekaan, ini demo. Boleh dikosongkan.</p>
-          <Tombol type="submit" utama sibuk={sedang}>
-            {sedang && !galat ? 'Mengambil nomor' : 'Ambil nomor'}
-          </Tombol>
-          {pesanGalat}
-        </form>
-      </main>
-    )
-  }
-
   return (
-    <main className="hp">
-      {atas}
-      <div className="karcis">
-        <div className={t.jenis === 'dipanggil' ? 'karcis-kertas dipanggil' : 'karcis-kertas'}>
-          <p>Nomor Anda</p>
-          <p className="nomor">{label(t.nomor)}</p>
-        </div>
-      </div>
-      <div className="posisi">
-        <h1 ref={judul} tabIndex={-1} aria-live="polite">
-          {kepala(t)}
-        </h1>
-        {t.jenis === 'menunggu' && (
-          <p>
-            {keadaan.kursi.some((c) => c.buka)
-              ? teksTunggu(sisaMenit(t.menit, tiba, kini))
-              : 'Belum ada kursi yang dibuka'}
+    <main className={t.jenis === 'dipanggil' ? 'hp nyala' : 'hp'} ref={wadah}>
+      <div className="banjir" />
+      <header className="atas">
+        <p>Barbershop contoh</p>
+        <Sambungan status={sambungan} />
+      </header>
+      {t.jenis === 'formulir' ? (
+        <>
+          <h1 ref={judul} tabIndex={-1}>
+            Ambil nomor
+          </h1>
+          <p className="redup">
+            {keadaan.menunggu.length === 0
+              ? 'Belum ada yang menunggu.'
+              : `${keadaan.menunggu.length} orang sedang menunggu.`}
           </p>
-        )}
-        {t.jenis === 'dipanggil' && <p>Silakan duduk</p>}
-        {t.jenis === 'dilewati' && <p>Temui tukang cukur supaya nomor Anda dipanggil ulang.</p>}
-        {t.jenis === 'selesai' && <p>Terima kasih sudah mencoba.</p>}
-      </div>
-      <div className="bawah">
-        {(t.jenis === 'menunggu' || t.jenis === 'dilewati') && (
-          <p>Buka lagi halaman ini untuk melihat posisi terbaru.</p>
-        )}
-        {pesanGalat}
-        {t.jenis === 'menunggu' && karcis.tahap === 'punya' && (
-          <Tombol
-            sibuk={sedang}
-            onClick={() => {
+          <form
+            ref={formulir}
+            onSubmit={(e) => {
+              e.preventDefault()
               ditekan.current = true
-              void jalankan(() => batal(kode, karcis))
+              void mintaNomor(String(new FormData(e.currentTarget).get('nama') ?? '').trim(), 'ambil')
             }}
           >
-            Batalkan
-          </Tombol>
-        )}
-        {(t.jenis === 'selesai' || t.jenis === 'batal') && (
-          <Tombol
-            utama
-            sibuk={sedang}
-            onClick={() => {
-              ditekan.current = true
-              setGalat('')
-              setKarcis(mulaiLagi(kode))
-            }}
-          >
-            Ambil nomor lagi
-          </Tombol>
-        )}
-      </div>
+            <label htmlFor="nama">Nama panggilan</label>
+            <input
+              id="nama"
+              name="nama"
+              defaultValue={t.nama}
+              maxLength={30}
+              autoComplete="off"
+              aria-describedby="petunjuk-nama"
+            />
+            <p id="petunjuk-nama" className="redup">
+              Boleh kosong. Pakai nama rekaan, ini demo.
+            </p>
+            {pesanGalat}
+            <Karcis sibuk={sedang && !galat} onAmbil={() => formulir.current?.requestSubmit()} />
+          </form>
+        </>
+      ) : (
+        <>
+          <div className="punya">
+            <p className="redup">Nomor Anda</p>
+            <p>
+              <Nomor nomor={t.nomor} />
+            </p>
+            <h1 ref={judul} tabIndex={-1} aria-live="polite">
+              {kepala(t)}
+            </h1>
+            {t.jenis === 'menunggu' && (
+              <p className="redup">
+                {keadaan.kursi.some((c) => c.buka)
+                  ? teksTunggu(sisaMenit(t.menit, tiba, kini))
+                  : 'Belum ada kursi yang dibuka'}
+              </p>
+            )}
+            {t.jenis === 'dipanggil' && <p>Silakan duduk</p>}
+            {t.jenis === 'dilewati' && <p>Temui tukang cukur supaya nomor Anda dipanggil ulang.</p>}
+            {t.jenis === 'selesai' && <p className="redup">Terima kasih sudah mencoba.</p>}
+            {t.jenis === 'menunggu' && (
+              <Jalur depan={keadaan.menunggu.slice(0, t.didepan).map((m) => m.nomor)} saya={t.nomor} />
+            )}
+          </div>
+          <div className="bawah">
+            {(t.jenis === 'menunggu' || t.jenis === 'dilewati') && (
+              <p className="redup">Buka lagi halaman ini untuk melihat posisi terbaru.</p>
+            )}
+            {pesanGalat}
+            {t.jenis === 'menunggu' && karcis.tahap === 'punya' && (
+              <Tombol
+                gaya="tipis"
+                sibuk={sedang}
+                data-tombol="batalkan"
+                onClick={() => {
+                  ditekan.current = true
+                  void jalankan(() => batal(kode, karcis), 'batalkan')
+                }}
+              >
+                Batalkan
+              </Tombol>
+            )}
+            {(t.jenis === 'selesai' || t.jenis === 'batal') && (
+              <Tombol
+                gaya="utama"
+                sibuk={sedang}
+                data-tombol="lagi"
+                onClick={() => {
+                  ditekan.current = true
+                  setGalat('')
+                  setKarcis(mulaiLagi(kode))
+                }}
+              >
+                Ambil nomor lagi
+              </Tombol>
+            )}
+          </div>
+        </>
+      )}
     </main>
   )
 }

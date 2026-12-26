@@ -1,6 +1,7 @@
 import { Fragment, type ReactNode } from 'react'
 import type { Keadaan } from '../lib/api.ts'
 import { label, type Panggilan } from '../lib/tampil.ts'
+import { Nomor } from './Nomor.tsx'
 
 const MAKS_BERIKUTNYA = 4
 
@@ -16,10 +17,11 @@ export function PapanTV({ keadaan, baru, children }: { keadaan: Keadaan; baru: P
           {buka.map(({ kursi, nomor }) => {
             const dipanggil = baru.some((p) => p.kursi === kursi && p.nomor === nomor)
             return (
-              <section key={kursi} className={dipanggil ? 'papan-lembar dipanggil' : 'papan-lembar'}>
+              <section key={kursi} className={dipanggil ? 'kartu nyala' : 'kartu'}>
+                <div className="banjir" />
                 <h2>Kursi {kursi}</h2>
-                <p key={nomor} className={nomor === null ? 'papan-kosong' : 'papan-nomor'}>
-                  {nomor === null ? 'Kosong' : label(nomor)}
+                <p>
+                  <Nomor nomor={nomor} />
                 </p>
               </section>
             )
