@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import type { Keadaan } from '../lib/api.ts'
 import { buatGerbang, yangBergeser, type Gerbang, type Letak } from '../lib/aksi.ts'
+import { buatBunyi } from '../lib/bunyi.ts'
 import { lebihBaru, sambung, type KabarSambungan } from '../lib/langsung.ts'
 
 /** Keadaan terakhir beserta saat tibanya menurut performance.now(). */
@@ -72,6 +73,13 @@ export function useTahanGeser(wadah: RefObject<HTMLElement | null>, gerbang: Ger
   return periksa
 }
 
+/** Bunyi panggilan yang mati sejak awal, beserta keadaannya untuk TombolBunyi. */
+export function useBunyi() {
+  const [nyala, setNyala] = useState(false)
+  const [bunyi] = useState(() => buatBunyi(setNyala))
+  return { nyala, bunyi }
+}
+
 export const gerakMinimal = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 
 /**
@@ -80,6 +88,7 @@ export const gerakMinimal = () => matchMedia('(prefers-reduced-motion: reduce)')
  * tempat akhirnya, dan elemen yang meluncur tidak menerima ketukan (lihat gaya.css).
  * Hanya perubahan `antrean` yang dianimasikan; letak selalu dicatat, juga saat layar
  * diputar, supaya luncuran berikutnya berangkat dari tempat yang terakhir terlihat.
+ * Letaknya dihitung dari `wadah`, jadi wadah yang bergeser utuh tidak ikut dianimasikan.
  */
 export function useGeser(wadah: RefObject<HTMLElement | null>, antrean: string | number | undefined) {
   const letak = useRef<ReadonlyMap<string, { x: number; y: number; huruf: number }>>(new Map())
@@ -87,7 +96,10 @@ export function useGeser(wadah: RefObject<HTMLElement | null>, antrean: string |
   const catat = useCallback(() => {
     const elemen = Array.from(wadah.current?.querySelectorAll<HTMLElement>('[data-n]') ?? [])
     const ukuran = (e: HTMLElement) => parseFloat(getComputedStyle(e).fontSize)
-    const kini = new Map(elemen.map((e) => [e.dataset.n!, { x: e.offsetLeft, y: e.offsetTop, huruf: ukuran(e) }]))
+    const { offsetLeft: kiri = 0, offsetTop: atas = 0 } = wadah.current ?? {}
+    const kini = new Map(
+      elemen.map((e) => [e.dataset.n!, { x: e.offsetLeft - kiri, y: e.offsetTop - atas, huruf: ukuran(e) }]),
+    )
     letak.current = kini
     return { elemen, kini }
   }, [wadah])

@@ -540,13 +540,9 @@ test('karcis yang ditarik lalu dikembalikan ke tempatnya tidak mengambil nomor',
   expect(terkirim).toEqual([])
 })
 
-test('gerak minimal: tidak ada animasi saat mengambil nomor, maju, dan dipanggil', async ({ browser, request }) => {
-  const demo = await buatDemo(request)
-  await aksi(request, demo, 'nomor/11/selesai', 'kursi/2/panggil', 'nomor/12/selesai', 'kursi/2/panggil', 'nomor/13/selesai')
-  const konteks = await browser.newContext({ viewport: { width: 375, height: 812 }, reducedMotion: 'reduce' })
-  const hp = await konteks.newPage()
-  await hp.goto(`#/a/${demo.kode}`)
-  await hp.evaluate(() => {
+/** Memantau jumlah animasi yang berjalan di tiap frame. */
+const catatAnimasi = (page: Page) =>
+  page.evaluate(() => {
     const catatan = { terbanyak: 0 }
     Object.assign(window, { catatan })
     const lihat = () => {
@@ -555,6 +551,16 @@ test('gerak minimal: tidak ada animasi saat mengambil nomor, maju, dan dipanggil
     }
     lihat()
   })
+const animasiTerbanyak = (page: Page) =>
+  page.evaluate(() => (window as unknown as { catatan: { terbanyak: number } }).catatan.terbanyak)
+
+test('gerak minimal: tidak ada animasi saat mengambil nomor, maju, dan dipanggil', async ({ browser, request }) => {
+  const demo = await buatDemo(request)
+  await aksi(request, demo, 'nomor/11/selesai', 'kursi/2/panggil', 'nomor/12/selesai', 'kursi/2/panggil', 'nomor/13/selesai')
+  const konteks = await browser.newContext({ viewport: { width: 375, height: 812 }, reducedMotion: 'reduce' })
+  const hp = await konteks.newPage()
+  await hp.goto(`#/a/${demo.kode}`)
+  await catatAnimasi(hp)
   await ambilNomor(hp)
   await expect(hp.getByRole('heading', { name: '1 orang lagi' })).toBeVisible()
   await aksi(request, demo, 'kursi/1/panggil')
@@ -562,7 +568,7 @@ test('gerak minimal: tidak ada animasi saat mengambil nomor, maju, dan dipanggil
   await aksi(request, demo, 'kursi/2/panggil')
   await expect(hp.getByRole('heading', { name: 'Giliran Anda, Kursi 2' })).toBeVisible()
   await hp.waitForTimeout(300)
-  expect(await hp.evaluate(() => (window as unknown as { catatan: { terbanyak: number } }).catatan.terbanyak)).toBe(0)
+  expect(await animasiTerbanyak(hp)).toBe(0)
 })
 
 /** Warna yang benar-benar tergambar di dekat sudut kiri bawah elemen. */
@@ -596,4 +602,100 @@ test('kuning hanya di HP yang dipanggil dan kartu TV yang memanggil', async ({ p
   await expect.poll(() => kuning(kartu(2))).toBe(true)
   expect(await kuning(lain.locator('main'))).toBe(false)
   expect(await kuning(kartu(1))).toBe(false)
+})
+
+const kursiSimulasi = (page: Page, kursi: number) =>
+  page.getByRole('region', { name: `Kursi ${kursi}` }).getByRole('button')
+
+test('beranda: simulasi dimainkan sampai "Giliran Anda" tanpa memanggil server', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 1100 })
+  const keApi: string[] = []
+  page.on('request', (r) => {
+    if (r.url().includes('/api/')) keApi.push(r.url())
+  })
+  await page.goto('./')
+  const panduan = page.getByRole('region', { name: 'Simulasi, tanpa server' }).getByRole('status').first()
+  const hp = page.getByRole('region', { name: 'HP pelanggan' })
+  const kartu = (kursi: number) => page.locator('.kartu').filter({ hasText: `Kursi ${kursi}` })
+  await expect(panduan).toHaveText('Coba di sini. Tarik karcis di HP.')
+
+  await tarikMouse(hp.getByRole('button', { name: 'Tarik karcis' }), 80)
+  await expect(hp.getByRole('heading', { name: '3 orang lagi' })).toBeVisible()
+  await expect(hp.getByText('kira-kira 50 menit')).toBeVisible()
+  await expect(panduan).toHaveText('Sekarang Anda tukang cukurnya. Tekan Panggil.')
+
+  await kursiSimulasi(page, 2).click()
+  for (const kursi of [1, 2]) {
+    await expect(kursiSimulasi(page, kursi)).toHaveText('Selesai')
+    await ketuk(kursiSimulasi(page, kursi))
+    await expect(kursiSimulasi(page, kursi)).toHaveText(/^Panggil A-/)
+    await ketuk(kursiSimulasi(page, kursi))
+  }
+  await expect(hp.getByRole('heading', { name: 'Anda berikutnya' })).toBeVisible()
+  await ketuk(kursiSimulasi(page, 1))
+  await expect(kursiSimulasi(page, 1)).toHaveText('Panggil A-015')
+  await expect.poll(() => kuning(kartu(2))).toBe(true) // panggilan sebelumnya, A-014
+  expect(await kuning(hp)).toBe(false)
+
+  await ketuk(kursiSimulasi(page, 1))
+  await expect(hp.getByRole('heading', { name: 'Giliran Anda, Kursi 1' })).toBeVisible()
+  await expect(panduan).toHaveText('HP dan TV berubah bersamaan. Tekan Selesai di kursi 1.')
+  await expect.poll(() => kuning(hp)).toBe(true)
+  await expect.poll(() => kuning(kartu(1))).toBe(true)
+  await expect.poll(() => kuning(kartu(2))).toBe(false)
+
+  await ketuk(kursiSimulasi(page, 1))
+  await expect(panduan).toHaveText('Selesai. Tekan Ulangi untuk mencoba lagi.')
+  await page.getByRole('button', { name: 'Ulangi' }).click()
+  await expect(hp.getByRole('button', { name: 'Tarik karcis' })).toBeEnabled()
+  await expect(panduan).toHaveText('Coba di sini. Tarik karcis di HP.')
+  expect(keApi).toEqual([])
+})
+
+test('beranda: ketuk ganda "Selesai" tidak memanggil, ketukan berikutnya memanggil', async ({ page }) => {
+  await page.goto('./')
+  const tombol = kursiSimulasi(page, 1)
+  const titik = await tengah(tombol)
+  // Dikirim dari dalam halaman, supaya jaraknya tidak bergantung pada kecepatan mesin.
+  await tombol.evaluate((e: HTMLElement) => {
+    e.click()
+    setTimeout(() => e.click(), 200)
+  })
+  await expect(tombol).toHaveText('Panggil A-012')
+  await tungguTombolSiap(page)
+  await expect(tombol).toHaveText('Panggil A-012')
+  await page.mouse.click(...titik)
+  await expect(tombol).toHaveText('Selesai')
+})
+
+test('beranda di HP: papan ketik, fokus tidak hilang, dan panel yang naik tidak menggeser nomornya', async ({ page }) => {
+  await catatLuncuran(page)
+  await page.setViewportSize({ width: 375, height: 812 })
+  await page.goto('./')
+  await page.getByRole('button', { name: 'Tarik karcis' }).press('Enter')
+  await expect(page.getByRole('heading', { name: '3 orang lagi' })).toBeFocused()
+  expect(await luncuran(page)).toEqual(['15 translateY(8px)']) // hanya nomor baru di daftar tunggu
+
+  await tungguTombolSiap(page)
+  await page.keyboard.press('Tab')
+  await expect(kursiSimulasi(page, 1)).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(kursiSimulasi(page, 1)).toHaveText('Panggil A-012')
+  await tungguTombolSiap(page)
+  await page.keyboard.press('Space')
+  await expect(kursiSimulasi(page, 1)).toHaveText('Selesai')
+  await expect(kursiSimulasi(page, 1)).toBeFocused()
+})
+
+test('beranda, gerak minimal: tidak ada animasi saat simulasi dimainkan', async ({ browser }) => {
+  const konteks = await browser.newContext({ reducedMotion: 'reduce' })
+  const page = await konteks.newPage()
+  await page.goto('./')
+  await catatAnimasi(page)
+  await page.getByRole('button', { name: 'Tarik karcis' }).click()
+  await expect(page.getByRole('heading', { name: '3 orang lagi' })).toBeVisible()
+  await ketuk(kursiSimulasi(page, 2))
+  await expect(page.getByRole('heading', { name: '2 orang lagi' })).toBeVisible()
+  await page.waitForTimeout(300)
+  expect(await animasiTerbanyak(page)).toBe(0)
 })

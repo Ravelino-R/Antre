@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
-import { GalatApi } from '../lib/api.ts'
+import { useEffect, useRef, useState, type RefObject } from 'react'
+import { GalatApi, type Keadaan } from '../lib/api.ts'
 import {
   ambil,
   bacaKarcis,
@@ -35,7 +35,43 @@ function kepala(t: Bernomor): string {
 }
 
 /** Karcis sempat terlihat lepas, walaupun server menjawab lebih cepat dari geraknya. */
-const karcisLepas = () => new Promise((lanjut) => setTimeout(lanjut, gerakMinimal() ? 0 : 260))
+export const karcisLepas = () => new Promise((lanjut) => setTimeout(lanjut, gerakMinimal() ? 0 : 260))
+
+/** Nomor dan posisinya, dipakai juga oleh simulasi di beranda. `judul` untuk memindahkan fokus. */
+export function Posisi({
+  t,
+  keadaan,
+  judul,
+  Judul = 'h1',
+}: {
+  t: Bernomor
+  keadaan: Keadaan
+  judul: RefObject<HTMLHeadingElement | null>
+  Judul?: 'h1' | 'h3'
+}) {
+  return (
+    <div className="punya">
+      <p className="redup">Nomor Anda</p>
+      <p>
+        <Nomor nomor={t.nomor} />
+      </p>
+      <Judul ref={judul} tabIndex={-1} aria-live="polite">
+        {kepala(t)}
+      </Judul>
+      {t.jenis === 'menunggu' && (
+        <p className="redup">
+          {keadaan.kursi.some((c) => c.buka) ? teksTunggu(t.menit) : 'Belum ada kursi yang dibuka'}
+        </p>
+      )}
+      {t.jenis === 'dipanggil' && <p>Silakan duduk</p>}
+      {t.jenis === 'dilewati' && <p>Temui tukang cukur supaya nomor Anda dipanggil ulang.</p>}
+      {t.jenis === 'selesai' && <p className="redup">Terima kasih sudah mencoba.</p>}
+      {t.jenis === 'menunggu' && (
+        <Jalur depan={keadaan.menunggu.slice(0, t.didepan).map((m) => m.nomor)} saya={t.nomor} />
+      )}
+    </div>
+  )
+}
 
 export function Pelanggan({ kode }: { kode: string }) {
   const { kiriman, sambungan, pakai, kabari } = useAntrean(kode)
@@ -158,28 +194,11 @@ export function Pelanggan({ kode }: { kode: string }) {
         </>
       ) : (
         <>
-          <div className="punya">
-            <p className="redup">Nomor Anda</p>
-            <p>
-              <Nomor nomor={t.nomor} />
-            </p>
-            <h1 ref={judul} tabIndex={-1} aria-live="polite">
-              {kepala(t)}
-            </h1>
-            {t.jenis === 'menunggu' && (
-              <p className="redup">
-                {keadaan.kursi.some((c) => c.buka)
-                  ? teksTunggu(sisaMenit(t.menit, tiba, kini))
-                  : 'Belum ada kursi yang dibuka'}
-              </p>
-            )}
-            {t.jenis === 'dipanggil' && <p>Silakan duduk</p>}
-            {t.jenis === 'dilewati' && <p>Temui tukang cukur supaya nomor Anda dipanggil ulang.</p>}
-            {t.jenis === 'selesai' && <p className="redup">Terima kasih sudah mencoba.</p>}
-            {t.jenis === 'menunggu' && (
-              <Jalur depan={keadaan.menunggu.slice(0, t.didepan).map((m) => m.nomor)} saya={t.nomor} />
-            )}
-          </div>
+          <Posisi
+            t={t.jenis === 'menunggu' ? { ...t, menit: sisaMenit(t.menit, tiba, kini) } : t}
+            keadaan={keadaan}
+            judul={judul}
+          />
           <div className="bawah">
             {(t.jenis === 'menunggu' || t.jenis === 'dilewati') && (
               <p className="redup">Buka lagi halaman ini untuk melihat posisi terbaru.</p>

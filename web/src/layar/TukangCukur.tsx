@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
 import { aturKursi, daftarNama, GalatApi, lewati, panggil, selesai, type Keadaan } from '../lib/api.ts'
 import { alamatLayar } from '../lib/rute.ts'
@@ -51,6 +51,34 @@ function useNama(kode: string, kunci: string, keadaan: Keadaan | null, tolak: ()
     }
   }, [kode, kunci, keadaan, sudah, tolak])
   return nama
+}
+
+/** Satu kursi beserta tombolnya (`children`), dipakai juga oleh simulasi di beranda. */
+export function Baris({
+  kursi,
+  nomor,
+  nama,
+  Judul = 'h2',
+  children,
+}: {
+  kursi: number
+  nomor: number | null
+  nama?: string
+  Judul?: 'h2' | 'h3'
+  children: ReactNode
+}) {
+  return (
+    <section className="baris" aria-labelledby={`kursi-${kursi}`}>
+      <Judul id={`kursi-${kursi}`}>Kursi {kursi}</Judul>
+      <p className="isi">
+        <span data-n={nomor ?? undefined}>
+          <Nomor nomor={nomor} />
+        </span>
+        {nomor !== null && <span className="nama">{nama}</span>}
+      </p>
+      {children}
+    </section>
+  )
 }
 
 function Meja({ kode, kunci }: { kode: string; kunci: string }) {
@@ -145,14 +173,7 @@ function Meja({ kode, kunci }: { kode: string; kunci: string }) {
           const utama = `utama-${kursi}`
           const sedang = sibuk.has(tempat)
           return (
-            <section key={kursi} className="baris" aria-labelledby={tempat}>
-              <h2 id={tempat}>Kursi {kursi}</h2>
-              <p className="isi">
-                <span data-n={nomor ?? undefined}>
-                  <Nomor nomor={nomor} />
-                </span>
-                {nomor !== null && <span className="nama">{nama[nomor]}</span>}
-              </p>
+            <Baris key={kursi} kursi={kursi} nomor={nomor} nama={nama[nomor ?? 0]}>
               {/* key membuat tombol di tempat yang sama tetap elemen yang sama, jadi fokusnya bertahan. */}
               {nomor === null ? (
                 <div className="sepasang" key="tombol">
@@ -214,7 +235,7 @@ function Meja({ kode, kunci }: { kode: string; kunci: string }) {
                 </div>
               )}
               {pesanGalat(tempat)}
-            </section>
+            </Baris>
           )
         })}
         {tutup.length > 0 && (

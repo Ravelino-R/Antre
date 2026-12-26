@@ -31,6 +31,12 @@ export function Tombol({
   )
 }
 
+export const TombolBunyi = ({ nyala, onClick }: { nyala: boolean; onClick: () => void }) => (
+  <Tombol gaya="tipis" onClick={onClick}>
+    {nyala ? 'Matikan bunyi' : 'Nyalakan bunyi'}
+  </Tombol>
+)
+
 export function QR({ isi, keterangan }: { isi: string; keterangan: string }) {
   const { ukuran, jalur } = useMemo(() => {
     const { data, size } = encode(isi, { border: 3, ecc: 'M' })
@@ -107,6 +113,12 @@ export function Karcis({ sibuk, onAmbil }: { sibuk: boolean; onAmbil: () => void
   )
 }
 
+export const Orang = ({ nomor, saya }: { nomor: number; saya?: boolean }) => (
+  <span className={saya ? 'orang saya' : 'orang'} data-n={nomor}>
+    {saya ? 'Anda' : String(nomor).padStart(3, '0')}
+  </span>
+)
+
 const MAKS_DEPAN = 3
 
 /** Yang terdekat di depan, lalu "Anda". Judul di atasnya sudah menyebut jumlahnya. */
@@ -118,13 +130,9 @@ export function Jalur({ depan, saya }: { depan: number[]; saya: number }) {
     <div className="jalur" ref={wadah} aria-hidden="true">
       {lain > 0 && <span>+{lain}</span>}
       {depan.slice(-MAKS_DEPAN).map((n) => (
-        <span key={n} className="orang" data-n={n}>
-          {String(n).padStart(3, '0')}
-        </span>
+        <Orang key={n} nomor={n} />
       ))}
-      <span className="orang saya" data-n={saya}>
-        Anda
-      </span>
+      <Orang nomor={saya} saya />
     </div>
   )
 }

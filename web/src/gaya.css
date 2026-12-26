@@ -51,14 +51,16 @@ body {
 }
 
 h1,
-h2 {
+h2,
+h3 {
   font-size: 1rem;
   font-weight: 600;
   line-height: 1.3;
   text-wrap: balance;
 }
 
-h2 {
+h2,
+h3 {
   color: var(--redup);
   font-weight: 500;
 }
@@ -216,7 +218,7 @@ a:not(.tombol) {
   clip-path: circle(150% at 50% 100%);
 }
 
-.nyala :is(h2, .redup) {
+.nyala :is(h2, h3, .redup) {
   color: inherit;
 }
 
@@ -306,18 +308,16 @@ a:not(.tombol) {
   gap: 40px;
   max-width: 75rem;
   margin-inline: auto;
-  padding: 24px;
+  padding: 24px 16px 40px;
 }
 
 .pembuka {
   display: grid;
   gap: 20px;
-  align-content: center;
-  justify-items: start;
-  max-width: 34rem;
 }
 
 .pembuka h1 {
+  max-width: 22ch;
   font-size: clamp(2.25rem, 1.3rem + 4vw, 4.25rem);
   font-weight: 650;
   line-height: 1.02;
@@ -325,22 +325,25 @@ a:not(.tombol) {
 }
 
 .pembuka > p {
+  color: var(--redup);
   font-size: 1.125rem;
 }
 
 .pembuka > .merek {
+  margin-bottom: 12px;
+  color: inherit;
   font-size: 1.25rem;
   font-weight: 700;
   letter-spacing: -0.02em;
 }
 
-/* Tinggi di bawah tombol dipesan, jadi kabar yang muncul tidak menggeser halaman. */
+/* Tinggi untuk kabar terpanjang dipesan, jadi kabar yang muncul tidak menggeser halaman. */
 .mulai {
   display: grid;
   align-content: start;
   justify-items: start;
   gap: 16px;
-  min-height: 10.5rem;
+  min-height: 8.75rem;
 }
 
 .mulai [role="status"]:empty {
@@ -356,27 +359,11 @@ a:not(.tombol) {
   font-weight: 600;
 }
 
-.contoh {
-  min-width: 0;
-  align-self: center;
-}
-
-.contoh > div {
-  aspect-ratio: 16 / 10;
-  background: var(--muka);
-  border-radius: var(--sudut);
-}
-
-.contoh figcaption {
-  margin-top: 8px;
-  color: var(--redup);
-}
-
 .langkah ol {
   counter-reset: langkah;
   display: grid;
-  gap: 16px 40px;
-  margin-top: 16px;
+  gap: 8px 40px;
+  margin-top: 12px;
 }
 
 .langkah li {
@@ -391,23 +378,196 @@ a:not(.tombol) {
   font-weight: 650;
 }
 
-@media (min-width: 60rem) {
-  .beranda {
-    grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
-    padding: 40px 48px;
+/* Simulasi di beranda. Isi panelnya memakai gaya layar aslinya di bawah.
+   Seperti di .meja: jangan ada `position` pada panel tukang cukur. */
+
+.simulasi {
+  overflow-anchor: none;
+}
+
+.pandu {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 5.25rem;
+  margin-bottom: 12px;
+}
+
+.panduan {
+  font-size: 1.125rem;
+  font-weight: 600;
+  text-wrap: balance;
+}
+
+.panggung {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+
+.panggung > .lembar {
+  padding: 12px 20px 20px;
+}
+
+.panggung .atas {
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.panggung .hp {
+  max-width: none;
+  min-height: 0;
+  margin: 0;
+  padding: 16px 20px 20px;
+  border-radius: var(--sudut);
+}
+
+.panggung .punya {
+  min-height: 15.5rem;
+  padding-block: 0;
+}
+
+.panggung .punya .nomor {
+  margin: 4px 0 16px;
+  font-size: 4.25rem;
+}
+
+.panggung :is(.jalur, .sepi) {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  margin-top: 16px;
+}
+
+.panggung .papan {
+  height: 10rem;
+}
+
+.panggung .papan-isi {
+  gap: 12px;
+  padding: 0;
+}
+
+.panggung .papan-kursi {
+  gap: 12px;
+}
+
+.panggung .kartu {
+  border-radius: 14px;
+}
+
+.panggung .kartu h3 {
+  font-size: 1rem;
+}
+
+.panggung .papan-berikutnya {
+  margin-left: 0;
+  font-size: 0.875rem;
+  text-align: left;
+}
+
+.panggung .baris {
+  grid-template-columns: auto minmax(0, 1fr) 8.75rem;
+  gap: 12px;
+  min-height: 64px;
+  padding-block: 0;
+}
+
+.panggung .baris .tombol {
+  padding-inline: 8px;
+  white-space: nowrap;
+}
+
+/* Kursi di atas nomornya, dan tempat untuk teks yang lebih banyak barisnya. */
+@media (max-width: 22.5rem) {
+  .pandu {
+    min-height: 6.75rem;
   }
 
-  .beranda > .langkah,
-  .beranda > p {
-    grid-column: 1 / -1;
+  .panggung .atas :is(h2, .tombol) {
+    font-size: 0.9375rem;
   }
 
+  .panggung .baris {
+    grid-template-columns: minmax(0, 1fr) 8.75rem;
+    align-content: center;
+    gap: 0 12px;
+    min-height: 76px;
+  }
+
+  .panggung .baris .tombol {
+    grid-area: 1 / 2 / span 2;
+  }
+
+  .panggung .papan-berikutnya {
+    min-height: 2.6em;
+  }
+}
+
+@media (max-width: 63.99rem) {
+  .panggung .baris .nama {
+    display: none;
+  }
+}
+
+@media (min-width: 40rem) {
   .mulai {
-    min-height: 8.25rem;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 20px;
+    min-height: 52px;
+  }
+
+  .pandu {
+    min-height: 3.5rem;
+  }
+}
+
+@media (min-width: 52rem) {
+  .beranda {
+    padding: 24px 48px 56px;
+  }
+
+  .panggung {
+    grid-template: "hp tv" auto "hp tukang" 1fr / 20rem minmax(0, 1fr);
+    gap: 16px;
+  }
+
+  .panel-tv {
+    grid-area: tv;
+  }
+
+  .panel-tukang {
+    grid-area: tukang;
+  }
+
+  .panggung .hp {
+    grid-area: hp;
+    padding: 25px 24px 24px;
+  }
+
+  .panggung .punya .nomor {
+    margin: 8px 0 28px;
+    font-size: 5rem;
+  }
+
+  .panggung .papan {
+    height: 13rem;
+  }
+
+  .panggung .papan-berikutnya {
+    font-size: 1rem;
+  }
+
+  .panggung .baris {
+    grid-template-columns: 4.5rem minmax(0, 1fr) 9.5rem;
+    min-height: 76px;
   }
 
   .langkah ol {
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(3, auto);
+    justify-content: start;
   }
 }
 
@@ -426,7 +586,9 @@ a:not(.tombol) {
   background: var(--muka);
 }
 
-.hp h1 {
+.hp h1,
+.punya h3 {
+  color: inherit;
   font-size: 1.75rem;
   font-weight: 650;
   line-height: 1.15;
@@ -767,7 +929,7 @@ a:not(.tombol) {
   }
 }
 
-/* TV. Ukurannya memakai satuan wadah, jadi contoh di beranda memakai gaya yang sama. */
+/* TV. Ukurannya memakai satuan wadah, jadi simulasi di beranda memakai gaya yang sama. */
 
 .tv {
   display: grid;
@@ -825,7 +987,7 @@ a:not(.tombol) {
   border-radius: 2cqmin;
 }
 
-.kartu h2 {
+.kartu :is(h2, h3) {
   font-size: min(8cqw, 13cqh);
 }
 
@@ -860,11 +1022,6 @@ a:not(.tombol) {
   margin-left: auto;
   text-align: right;
   font-variant-numeric: tabular-nums;
-}
-
-.contoh .papan-berikutnya {
-  margin-left: 0;
-  text-align: left;
 }
 
 @container (max-aspect-ratio: 1 / 1) {

@@ -34,13 +34,3 @@ test('server tidak bangun: tidak ada demo yang diminta', async () => {
   expect(await bukaDemo(Promise.resolve(false))).toBeNull()
   expect(ambil).not.toHaveBeenCalled()
 })
-
-test('antrean contoh berputar tanpa nomor ganda', async () => {
-  const { contohKe } = await import('./demo.ts')
-  for (let i = 0; i < 30; i++) {
-    const { keadaan: k, baru } = contohKe(i)
-    const semua = [...k.kursi.flatMap((c) => c.nomor ?? []), ...k.menunggu.map((t) => t.nomor)]
-    expect(new Set(semua).size).toBe(semua.length)
-    expect(k.kursi.find((c) => c.kursi === baru.kursi)?.nomor).toBe(baru.nomor)
-  }
-})

@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
-import { bukaDemo, contohKe } from '../lib/demo.ts'
+import { bukaDemo } from '../lib/demo.ts'
 import { bangunkan } from '../lib/langsung.ts'
 import { Tombol } from './bagian.tsx'
 import { useGerbang, useJudul, useSetelah } from './pakai.ts'
-import { PapanTV } from './PapanTV.tsx'
+import { Panggung } from './Panggung.tsx'
 
 export function Beranda() {
   useJudul('Antre, antrean barbershop dari HP')
@@ -55,10 +55,7 @@ export function Beranda() {
       <div className="pembuka">
         <p className="merek">Antre</p>
         <h1>Ambil nomor dari HP, datang saat dipanggil</h1>
-        <p>
-          Demo antrean barbershop. Pelanggan boleh pergi dulu, karena nomor di HP dan TV langsung berubah saat tukang
-          cukur memanggil.
-        </p>
+        <p>Antrean barbershop yang bergerak sendiri di setiap layar.</p>
         <div className="mulai">
           <Tombol gaya="utama" sibuk={!istirahat && membuka} onClick={istirahat ? bangunkanServer : cobaDemo}>
             {istirahat ? 'Coba lagi' : 'Coba demo'}
@@ -73,40 +70,21 @@ export function Beranda() {
               {galat}
             </p>
           )}
-          {!kabar && !galat && <p>Ini hanya demo, tanpa akun. Demo berakhir setelah 24 jam.</p>}
+          {!kabar && !galat && <p>Demo sungguhan untuk dua perangkat. Tanpa akun, berakhir setelah 24 jam.</p>}
         </div>
       </div>
-      <Contoh bergerak={menunggu} />
-      <section className="lembar langkah">
-        <h2>Cara mencoba</h2>
+      <Panggung />
+      <section className="langkah">
+        <h2>Demo sungguhan dengan dua perangkat</h2>
         <ol>
-          <li>Tekan “Coba demo”. Layar tukang cukur terbuka, dan sudah ada yang menunggu.</li>
-          <li>Buka layar TV di tab kedua, lalu pindai kode QR dengan HP untuk mengambil nomor.</li>
-          <li>Panggil nomor dari layar tukang cukur, lalu lihat HP dan TV berubah.</li>
+          <li>Tekan “Coba demo” di komputer.</li>
+          <li>Pindai kode QR pelanggan dengan HP, lalu ambil nomor.</li>
+          <li>Panggil nomor Anda dari komputer.</li>
         </ol>
       </section>
       <p>
         <a href="https://github.com/Ravelino-R/Antre">Lihat kode sumbernya di GitHub</a>
       </p>
     </main>
-  )
-}
-
-/** Selalu tampil, supaya tata letak tidak bergeser; bergerak hanya selama menunggu server. */
-function Contoh({ bergerak }: { bergerak: boolean }) {
-  const [langkah, setLangkah] = useState(0)
-  useEffect(() => {
-    if (!bergerak || matchMedia('(prefers-reduced-motion: reduce)').matches) return
-    const t = setInterval(() => setLangkah((i) => i + 1), 2_500)
-    return () => clearInterval(t)
-  }, [bergerak])
-  const { keadaan, baru } = contohKe(langkah)
-  return (
-    <figure className="contoh">
-      <div aria-hidden="true">
-        <PapanTV keadaan={keadaan} baru={[baru]} />
-      </div>
-      <figcaption>Contoh layar TV di ruang tunggu</figcaption>
-    </figure>
   )
 }

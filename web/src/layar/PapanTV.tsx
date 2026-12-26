@@ -5,8 +5,18 @@ import { Nomor } from './Nomor.tsx'
 
 const MAKS_BERIKUTNYA = 4
 
-/** Papan nomor tanpa sambungan, dipakai layar TV dan contoh di beranda. Ukurannya mengikuti wadahnya. */
-export function PapanTV({ keadaan, baru, children }: { keadaan: Keadaan; baru: Panggilan[]; children?: ReactNode }) {
+/** Papan nomor tanpa sambungan, dipakai layar TV dan simulasi di beranda. Ukurannya mengikuti wadahnya. */
+export function PapanTV({
+  keadaan,
+  baru,
+  Judul = 'h2',
+  children,
+}: {
+  keadaan: Keadaan
+  baru: Panggilan[]
+  Judul?: 'h2' | 'h3'
+  children?: ReactNode
+}) {
   const buka = keadaan.kursi.filter((c) => c.buka)
   const berikutnya = keadaan.menunggu.slice(0, MAKS_BERIKUTNYA).map((t) => label(t.nomor))
   return (
@@ -19,7 +29,7 @@ export function PapanTV({ keadaan, baru, children }: { keadaan: Keadaan; baru: P
             return (
               <section key={kursi} className={dipanggil ? 'kartu nyala' : 'kartu'}>
                 <div className="banjir" />
-                <h2>Kursi {kursi}</h2>
+                <Judul>Kursi {kursi}</Judul>
                 <p>
                   <Nomor nomor={nomor} />
                 </p>

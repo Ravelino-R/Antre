@@ -6,15 +6,19 @@ Server ditulis dengan Go (`net/http` dan `pgx`), tampilan dengan React dan TypeS
 
 **Coba:** <https://ravelino-r.github.io/Antre/>
 
+![Beranda: HP, TV, dan tukang cukur dalam satu halaman, saat A-015 dipanggil](docs/gambar/beranda.jpg)
+
+Beranda bisa langsung dimainkan dengan satu perangkat: tarik karcis di HP, lalu panggil nomornya sebagai tukang cukur. Bagian ini simulasi di browser dan tidak memanggil server. Tombol "Coba demo" membuat demo sungguhan, dengan layar terpisah yang tersambung lewat server.
+
 ![Layar TV: kursi 2 baru memanggil A-015](docs/gambar/tv.jpg)
 
 | Layar tukang cukur | HP pelanggan |
 |---|---|
-| ![Dua kursi, daftar tunggu, dan kode QR](docs/gambar/tukang.jpg) | ![Karcis kuning: Giliran Anda, Kursi 2](docs/gambar/hp.jpg) |
+| ![Dua kursi, daftar tunggu, dan kode QR](docs/gambar/tukang.jpg) | ![Layar kuning: Giliran Anda, Kursi 2](docs/gambar/hp.jpg) |
 
 Gambar diambil dari aplikasi yang dijalankan di komputer lokal.
 
-## Cara mencoba
+## Mencoba demo sungguhan
 
 1. Tekan "Coba demo". Layar tukang cukur terbuka, sudah berisi beberapa nomor contoh.
 2. Buka layar TV di tab kedua, lalu pindai kode QR pelanggan dengan HP dan ambil nomor.
@@ -62,7 +66,7 @@ npm test               # logika tampilan (Vitest)
 npx playwright test    # alur dengan dua layar; di komputer memakai Chrome terpasang
 ```
 
-`npx playwright test` menyalakan PostgreSQL sementara, server Go, dan tampilan hasil build, lalu mematikan semuanya. Yang diperiksa: HP berubah saat dipanggil, HP yang sempat offline, ketuk ganda, layar tukang cukur tanpa kunci, muat ulang, pengumuman di TV, dan server yang mati lalu hidup lagi.
+`npx playwright test` menyalakan PostgreSQL sementara, server Go, dan tampilan hasil build, lalu mematikan semuanya. Yang diperiksa: HP berubah saat dipanggil, HP yang sempat offline, ketuk ganda, layar tukang cukur tanpa kunci, muat ulang, pengumuman di TV, server yang mati lalu hidup lagi, cara menarik karcis, bunyi TV, gerak minimal, dan simulasi beranda yang tidak memanggil `/api/`.
 
 Kalau `DATABASE_UJI` diisi alamat PostgreSQL, kedua jenis tes memakai server itu. Pakai database kosong yang boleh diisi data uji.
 
