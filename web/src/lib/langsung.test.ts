@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import type { Keadaan } from './api.ts'
 import { bangunkan, sambung } from './langsung.ts'
 
+const SEKARANG = '2026-12-26T01:00:00Z'
+
 class SumberPalsu {
   static semua: SumberPalsu[] = []
   static get hidup() {
@@ -18,8 +20,8 @@ class SumberPalsu {
   close() {
     this.ditutup = true
   }
-  kirim(versi: number) {
-    this.onmessage?.({ data: JSON.stringify({ versi }) })
+  kirim(versi: number, sekarang = SEKARANG) {
+    this.onmessage?.({ data: JSON.stringify({ versi, sekarang }) })
   }
   putus() {
     this.onerror?.()
@@ -34,7 +36,10 @@ function tampak(v: 'visible' | 'hidden') {
 }
 
 const ambil = vi.fn<(url: string, pilihan?: RequestInit) => Promise<Response>>()
-const keadaan = (versi: number) => async () => new Response(JSON.stringify({ versi }))
+const keadaan =
+  (versi: number, sekarang = SEKARANG) =>
+  async () =>
+    new Response(JSON.stringify({ versi, sekarang }))
 const galat = (status: number) => async () => new Response('{}', { status })
 const putusJaringan = async (): Promise<Response> => {
   throw new TypeError('Failed to fetch')
@@ -46,11 +51,15 @@ const menggantung = (_: string, p?: RequestInit) =>
 const maju = (ms: number) => vi.advanceTimersByTimeAsync(ms)
 
 let versi: number[]
+let waktu: string[]
 let kabar: string[]
 const mulai = () =>
   sambung(
     'abcd1234',
-    (k: Keadaan) => versi.push(k.versi),
+    (k: Keadaan) => {
+      versi.push(k.versi)
+      waktu.push(k.sekarang)
+    },
     (s) => kabar.push(s),
   )
 
@@ -65,6 +74,7 @@ beforeEach(() => {
   SumberPalsu.semua = []
   ambil.mockReset().mockImplementation(keadaan(1))
   versi = []
+  waktu = []
   kabar = []
 })
 afterEach(() => {
@@ -86,10 +96,48 @@ describe('sambung', () => {
     henti()
   })
 
-  test('mengabaikan versi yang lebih lama atau sama', () => {
+  test('mengabaikan versi yang lebih lama, juga yang sama dengan sekarang yang sama', () => {
     const henti = mulai()
     for (const v of [5, 4, 5, 6]) terakhir().kirim(v)
     expect(versi).toEqual([5, 6])
+    henti()
+  })
+
+  test('tersembunyi 20 menit: versi sama dengan sekarang lebih baru diteruskan', async () => {
+    const henti = mulai()
+    terakhir().kirim(3, '2026-12-26T01:00:00Z')
+    tampak('hidden')
+    await maju(20 * 60_000)
+    ambil.mockImplementation(keadaan(3, '2026-12-26T01:20:00Z'))
+    tampak('visible')
+    await maju(0)
+    expect(versi).toEqual([3, 3])
+    expect(waktu).toEqual(['2026-12-26T01:00:00Z', '2026-12-26T01:20:00Z'])
+    henti()
+  })
+
+  test.each([
+    ['versi sama, sekarang lebih lama', 3, '2026-12-26T00:59:59Z'],
+    ['versi sama, sekarang sama', 3, '2026-12-26T01:00:00Z'],
+    ['versi lebih rendah, sekarang lebih baru', 2, '2026-12-26T02:00:00Z'],
+  ])('ditolak: %s', (_, v, sekarang) => {
+    const henti = mulai()
+    terakhir().kirim(3, '2026-12-26T01:00:00Z')
+    terakhir().kirim(v, sekarang)
+    expect(versi).toEqual([3])
+    henti()
+  })
+
+  // Go membuang nol di belakang pecahan detik, jadi urutan teks bisa terbalik.
+  test.each([
+    ['2026-12-26T01:00:00Z', '2026-12-26T01:00:00.5Z'],
+    ['2026-12-26T01:00:00.1Z', '2026-12-26T01:00:00.12Z'],
+  ])('sekarang dibandingkan sebagai waktu: %s lalu %s', (lama, baru) => {
+    const henti = mulai()
+    terakhir().kirim(3, lama)
+    terakhir().kirim(3, baru)
+    terakhir().kirim(3, lama)
+    expect(waktu).toEqual([lama, baru])
     henti()
   })
 

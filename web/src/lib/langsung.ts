@@ -13,7 +13,8 @@ function jedaUlang(gagal: number): number {
 
 /**
  * Mengikuti keadaan satu barbershop sampai fungsi yang dikembalikan dipanggil.
- * Hanya versi yang lebih baru yang diteruskan ke `terima`.
+ * Diteruskan ke `terima`: versi yang lebih baru, atau versi yang sama dengan
+ * `sekarang` lebih baru, karena perkiraan giliran dihitung ulang tiap diminta.
  */
 export function sambung(
   kode: string,
@@ -26,6 +27,7 @@ export function sambung(
   let putaran = 0 // naik tiap kali jeda; hasil dari putaran lama diabaikan
   let gagal = 0
   let versi = -Infinity
+  let waktu = -Infinity // `sekarang` terakhir yang diteruskan
   let tersembunyi = document.visibilityState === 'hidden'
   let mati = false
   let kabarTerakhir = ''
@@ -37,8 +39,11 @@ export function sambung(
   }
 
   function kirim(k: Keadaan) {
-    if (k.versi <= versi) return
+    // Dibandingkan sebagai waktu: Go membuang nol di belakang pecahan detik.
+    const sekarang = Date.parse(k.sekarang)
+    if (k.versi < versi || (k.versi === versi && sekarang <= waktu)) return
     versi = k.versi
+    waktu = sekarang
     terima(k)
   }
 
