@@ -81,7 +81,7 @@ Daftar layar yang tersambung disimpan di memori server. Itu cukup karena Railway
 ## Saat server tidur
 
 - Halaman ada di GitHub Pages, jadi langsung terbuka dan segera membangunkan server.
-- Selama menunggu, beranda menampilkan contoh antrean yang bergerak, dengan tulisan "Contoh" dan "Menyiapkan demo, sekitar 1 menit".
+- Selama menunggu, beranda menampilkan contoh antrean yang bergerak, dengan tulisan "Contoh" dan "Menyiapkan demo, biasanya beberapa detik".
 - Kalau server belum menjawab setelah 2 menit, tampil "Demo sedang istirahat", gambar tampilan, dan tombol coba lagi. **(usulan)**
 - Railway menghitung kiriman keluar, jadi layar yang tersambung menjaga server tetap bangun. Supaya jatahnya tidak habis oleh tab yang terlupakan, layar memutus sambungan saat tidak terlihat dan menyambung lagi saat dibuka.
 - Permintaan pertama ke server yang tidur bisa dijawab 502, jadi halaman mencoba lagi sampai server menjawab.
@@ -133,6 +133,7 @@ Nama tabel, bentuk API, susunan komponen, dan pustaka QR. Arah warna dan bentuk 
 
 - **Railway gratis:** $5 pemakaian per bulan, satu server, tidur 5 sampai 10 menit setelah kiriman keluar terakhir. Sambungan database yang terbuka membuatnya tidak bisa tidur. Sumber: [paket gratis](https://docs.railway.com/reference/pricing/free-trial), [tidur](https://docs.railway.com/reference/app-sleeping).
 - **Batas sambungan Railway:** permintaan HTTP diputus setelah 15 menit, atau 5 menit tanpa data. Karena itu server mengirim baris kosong, dan layar harus bisa menyambung ulang. Sumber: [batas](https://docs.railway.com/networking/public-networking/specs-and-limits).
+- **Hasil ukur di Railway (2026-12-26):** kiriman SSE datang satu per satu tiap 25 detik dan sambungan diputus tepat setelah 15 menit. Setelah 12 menit sepi server tidur, dan permintaan pertama dijawab dalam 2,3 detik (sekali ukur, tanpa database). Permintaan berikutnya sekitar 0,13 detik.
 - **Neon gratis:** 100 CU-jam per bulan (sekitar 400 jam pada ukuran terkecil), 1 GB per proyek, dan tidur setelah 5 menit sepi. Sumber: [paket](https://neon.com/docs/introduction/plans).
 - **Singapura:** server Railway sudah berjalan di sana, dan tersedia di [Neon](https://neon.com/docs/introduction/regions).
 - **Belum pasti:** akun Railway yang belum terverifikasi punya jaringan keluar terbatas, jadi sambungan ke Neon harus diuji. Cadangannya PostgreSQL milik Railway (0,5 GB) lewat jaringan dalamnya.

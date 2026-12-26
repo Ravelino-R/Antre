@@ -58,7 +58,7 @@
 - [ ] **4.** `go test ./...` → lulus. `curl -N localhost:8080/uji-langsung` → baris muncul satu per satu.
 - [ ] **5. Commit** di repo lokal baru `Antre`: `server kecil dan uji sambungan langsung`.
 - [ ] **6. Perlu Ravelino:** setujui repo GitHub publik `Ravelino-R/Antre`, buat akun Railway, sambungkan repo. Tugas 2 dan 3 bisa jalan sambil menunggu.
-- [ ] **7. Ukur di Railway:** `curl -N -m 1200` ke `/uji-langsung`. Catat di `rancangan.md` berapa lama sambungan bertahan dan berapa lama server bangun setelah tidur. Kalau baris tertahan dan baru datang sekaligus, berhenti dan bahas ulang pilihan SSE sebelum Tugas 4.
+- [x] **7. Ukur di Railway:** `curl -N -m 1200` ke `/uji-langsung`. Catat di `rancangan.md` berapa lama sambungan bertahan dan berapa lama server bangun setelah tidur. Kalau baris tertahan dan baru datang sekaligus, berhenti dan bahas ulang pilihan SSE sebelum Tugas 4.
 
 ### Task 2: Perkiraan waktu
 
@@ -209,7 +209,7 @@ class GalatApi extends Error { kode: string; status: number }
 
 - [ ] **1. Tunjukkan arah tampilan** untuk layar pelanggan, tukang cukur, dan TV. **Berhenti sampai Ravelino memilih**, lalu catat pilihannya di `rancangan.md`.
 - [ ] **2. Buat rute:** `#/` Beranda, `#/a/KODE` Pelanggan, `#/t/KODE` TukangCukur, `#/tv/KODE` TV. Rute lain menampilkan "Halaman tidak ditemukan" dengan tautan ke beranda.
-- [ ] **3. Beranda:** `bangunkan()` langsung berjalan. Selama menunggu tampil antrean contoh bergerak bertanda "Contoh" dan teks "Menyiapkan demo, sekitar 1 menit". Kalau gagal: "Demo sedang istirahat", gambar tampilan, dan tombol "Coba lagi".
+- [ ] **3. Beranda:** `bangunkan()` langsung berjalan. Selama menunggu tampil antrean contoh bergerak bertanda "Contoh" dan teks "Menyiapkan demo, biasanya beberapa detik". Kalau gagal: "Demo sedang istirahat", gambar tampilan, dan tombol "Coba lagi".
 - [ ] **4. Pelanggan:** formulir nama ("Pakai nama rekaan, ini demo"), lalu status (saat dipanggil: "Giliran Anda, Kursi 2"), "Batalkan", dan catatan "Buka lagi halaman ini untuk melihat posisi terbaru". Kunci HP dibuat dan disimpan sebelum permintaan pertama. Setelah selesai atau batal, tombol "Ambil nomor lagi" membuat kunci baru.
 - [ ] **5. Tukang cukur:** tombol per kursi, daftar tunggu dengan nama, daftar dilewati, buka atau tutup kursi, tautan, dan QR. Tanpa kunci tersimpan: "Layar ini hanya bisa dipakai di browser yang membuat demonya" dan tautan "Coba demo".
 - [ ] **6. TV:** nomor besar per kursi, dan QR ke `#/a/KODE`. Panggilan baru diumumkan lewat `aria-live`.
