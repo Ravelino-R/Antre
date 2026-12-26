@@ -86,6 +86,15 @@ Daftar layar yang tersambung disimpan di memori server. Itu cukup karena Railway
 - Railway menghitung kiriman keluar, jadi layar yang tersambung menjaga server tetap bangun. Supaya jatahnya tidak habis oleh tab yang terlupakan, layar memutus sambungan saat tidak terlihat dan menyambung lagi saat dibuka.
 - Permintaan pertama ke server yang tidur bisa dijawab 502, jadi halaman mencoba lagi sampai server menjawab.
 
+## Tampilan
+
+**Pilihan Ravelino (2026-12-26): B, Karcis kertas.** Dua arah lain yang ditunjukkan adalah "Cetak tumpang" (blok oranye dan toska) dan "Malam merah" (latar hitam, panggilan merah).
+
+- Papan cokelat dengan lembar kertas putih. Nomor pelanggan tampil sebagai karcis dengan tepi sobekan.
+- Kuning terang berarti "dipanggil" dan tombol utama, tidak dipakai untuk hiasan lain.
+- Angka memakai League Gothic, teks memakai Newsreader. Keduanya disimpan di situs sendiri.
+- Tombol kertas dengan bayangan tegas. Lembar di HP dan TV boleh sedikit miring; layar tukang cukur lurus supaya cepat dipakai.
+
 ## Susunan teknis
 
 | Bagian | Pilihan |
