@@ -4,7 +4,7 @@
 
 **Untuk siapa:** perekrut dan calon klien yang mencoba demo, sebagai pelanggan dan sebagai tukang cukur.
 
-**Keputusan Ravelino:** membuat Antre dengan Go dan React, server di Render gratis, database di Neon.
+**Keputusan Ravelino:** membuat Antre dengan Go dan React, server di Railway gratis (semula Render, diganti 2026-12-26 karena Render meminta kartu), database di Neon.
 
 Butir bertanda **(usulan)** adalah pilihan saya yang belum dibahas di percakapan. Semuanya masih bisa diganti.
 
@@ -12,9 +12,10 @@ Butir bertanda **(usulan)** adalah pilihan saya yang belum dibahas di percakapan
 
 | Pilihan server | Pertimbangan |
 |---|---|
-| **Render gratis (dipilih)** | Tanpa biaya. Tidur setelah 15 menit sepi dan butuh sekitar 1 menit untuk bangun. |
+| **Railway gratis (dipilih)** | Tanpa kartu. Jatah pemakaian $5 per bulan; kalau habis, server berhenti sampai bulan berikutnya. Tidur saat sepi. |
+| Render gratis | Meminta kartu saat memasang, dan kelebihan pemakaian data ditagihkan. |
 | Google Cloud Run | Bayar sesuai pemakaian dan berhenti saat sepi. Pengaturannya lebih rumit. |
-| Render berbayar | Selalu menyala, mulai $7 per bulan. Bisa dipilih nanti tanpa mengubah kode. |
+| Paket berbayar | Selalu menyala, mulai $5 per bulan di Railway. Bisa dipilih nanti tanpa mengubah kode. |
 
 | Pilihan pembaruan langsung | Pertimbangan |
 |---|---|
@@ -73,7 +74,7 @@ Butir bertanda **(usulan)** adalah pilihan saya yang belum dibahas di percakapan
 3. Kalau internet putus, layar menampilkan "Menyambung ulang", lalu mengambil keadaan terbaru saat tersambung.
 4. Server mengirim baris kosong tiap 25 detik supaya sambungan tidak dianggap mati. **(usulan)**
 
-Daftar layar yang tersambung disimpan di memori server. Itu cukup karena Render gratis hanya menjalankan satu server. Database tetap menjadi sumber kebenaran, jadi server boleh dimulai ulang kapan saja.
+Daftar layar yang tersambung disimpan di memori server. Itu cukup karena Railway gratis hanya menjalankan satu server. Database tetap menjadi sumber kebenaran, jadi server boleh dimulai ulang kapan saja.
 
 **Batasan:** versi pertama tidak mengirim notifikasi. Kalau browser HP ditutup atau layarnya mati, pelanggan melihat posisi terbaru saat membuka halamannya lagi.
 
@@ -82,7 +83,8 @@ Daftar layar yang tersambung disimpan di memori server. Itu cukup karena Render 
 - Halaman ada di GitHub Pages, jadi langsung terbuka dan segera membangunkan server.
 - Selama menunggu, beranda menampilkan contoh antrean yang bergerak, dengan tulisan "Contoh" dan "Menyiapkan demo, sekitar 1 menit".
 - Kalau server belum menjawab setelah 2 menit, tampil "Demo sedang istirahat", gambar tampilan, dan tombol coba lagi. **(usulan)**
-- Render menghitung lalu lintas masuk, dan kiriman dari server tidak disebut ikut dihitung. Karena itu, layar yang sedang terlihat memanggil `/sehat` tiap 5 menit. Panggilan ini tidak menyentuh database.
+- Railway menghitung kiriman keluar, jadi layar yang tersambung menjaga server tetap bangun. Supaya jatahnya tidak habis oleh tab yang terlupakan, layar memutus sambungan saat tidak terlihat dan menyambung lagi saat dibuka.
+- Permintaan pertama ke server yang tidur bisa dijawab 502, jadi halaman mencoba lagi sampai server menjawab.
 
 ## Susunan teknis
 
@@ -91,15 +93,15 @@ Daftar layar yang tersambung disimpan di memori server. Itu cukup karena Render 
 | Tampilan | React, TypeScript, Vite, di GitHub Pages |
 | Server | Satu program Go: pustaka standar `net/http`, dan `pgx` untuk PostgreSQL |
 | Database | PostgreSQL di Neon |
-| Lokasi | Singapura untuk Render dan Neon |
+| Lokasi | Singapura untuk Railway dan Neon |
 | Repo | Satu repo `Antre`, dengan folder `server` dan `web` |
 
 - Alamat halaman memakai `#`, misalnya `/Antre/#/a/KODE`, supaya tautan dari QR tidak menghasilkan 404 di GitHub Pages.
 - Server hanya menerima permintaan browser dari alamat GitHub Pages dan alamat pengembangan lokal.
-- Alamat database disimpan sebagai rahasia di Render, tidak pernah di repo.
+- Alamat database disimpan sebagai rahasia di Railway, tidak pernah di repo.
 - Go 1.23.5 di komputer diperbarui ke versi yang masih didukung sebelum mulai.
 
-**Yang perlu dilakukan Ravelino:** membuat akun Render dan Neon, lalu mengisi alamat database di Render.
+**Yang perlu dilakukan Ravelino:** membuat akun Neon, lalu mengisi alamat database di Railway. Setelah masa percobaan Railway habis (30 hari atau $5), pindah ke paket Free dan pasang ulang.
 
 ## Pengujian
 
@@ -120,10 +122,11 @@ Nama tabel, bentuk API, susunan komponen, dan pustaka QR. Arah warna dan bentuk 
 
 ## Batas layanan (dicek 2026-12-26)
 
-- **Render gratis:** tidur setelah 15 menit tanpa lalu lintas masuk, 750 jam per bulan, satu server, dan bisa dimulai ulang kapan saja. Sumber: [paket gratis](https://render.com/docs/free).
+- **Railway gratis:** $5 pemakaian per bulan, satu server, tidur 5 sampai 10 menit setelah kiriman keluar terakhir. Sambungan database yang terbuka membuatnya tidak bisa tidur. Sumber: [paket gratis](https://docs.railway.com/reference/pricing/free-trial), [tidur](https://docs.railway.com/reference/app-sleeping).
+- **Batas sambungan Railway:** permintaan HTTP diputus setelah 15 menit, atau 5 menit tanpa data. Karena itu server mengirim baris kosong, dan layar harus bisa menyambung ulang. Sumber: [batas](https://docs.railway.com/networking/public-networking/specs-and-limits).
 - **Neon gratis:** 100 CU-jam per bulan (sekitar 400 jam pada ukuran terkecil), 1 GB per proyek, dan tidur setelah 5 menit sepi. Sumber: [paket](https://neon.com/docs/introduction/plans).
-- **Singapura:** tersedia di [Render](https://render.com/docs/regions) dan [Neon](https://neon.com/docs/introduction/regions).
-- **Belum pasti:** halaman yang dibaca tidak menyebut batas lama sambungan SSE di Render, atau apakah pendaftaran meminta kartu. Karena itu, langkah pertama pembuatan adalah server kecil di Render yang menguji SSE.
+- **Singapura:** server Railway sudah berjalan di sana, dan tersedia di [Neon](https://neon.com/docs/introduction/regions).
+- **Belum pasti:** akun Railway yang belum terverifikasi punya jaringan keluar terbatas, jadi sambungan ke Neon harus diuji. Cadangannya PostgreSQL milik Railway (0,5 GB) lewat jaringan dalamnya.
 
 ## Selesai kalau
 

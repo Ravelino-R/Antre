@@ -4,7 +4,7 @@
 
 **Goal:** Demo antrean barbershop online: nomor diambil dari HP, dan layarnya berubah langsung saat tukang cukur memanggil.
 
-**Architecture:** React statis di GitHub Pages memanggil satu server Go di Render. Setiap perubahan mengunci baris barbershop di PostgreSQL, menaikkan versi, lalu menyiarkan keadaan lengkap lewat Server-Sent Events. Daftar layar tersambung ada di memori; database adalah sumber kebenaran.
+**Architecture:** React statis di GitHub Pages memanggil satu server Go di Railway. Setiap perubahan mengunci baris barbershop di PostgreSQL, menaikkan versi, lalu menyiarkan keadaan lengkap lewat Server-Sent Events. Daftar layar tersambung ada di memori; database adalah sumber kebenaran.
 
 **Tech Stack:** Go 1.27.5, `net/http`, `pgx` 5, PostgreSQL 18, React 19, TypeScript, Vite 8, Vitest 5, Playwright, `uqr`.
 
@@ -43,13 +43,12 @@
 | `web/src/lib/` | `api.ts`, `langsung.ts`, `simpanan.ts`, `tampil.ts` |
 | `web/src/layar/` | `Beranda`, `TukangCukur`, `TV`, `Pelanggan` (`.tsx`) |
 | `web/uji/` | Playwright |
-| `render.yaml` | Layanan Render: paket gratis, wilayah `singapore`, `rootDir: server` |
 
 ---
 
-### Task 1: Server kecil dan uji SSE di Render
+### Task 1: Server kecil dan uji SSE di Railway
 
-**Files:** Create `server/go.mod`, `server/main.go`, `server/internal/web/rute.go`, `render.yaml`, `.gitignore`, `README.md`; Test `server/internal/web/rute_test.go`
+**Files:** Create `server/go.mod`, `server/main.go`, `server/internal/web/rute.go`, `.gitignore`, `README.md`; Test `server/internal/web/rute_test.go`
 
 **Produces:** `web.Baru(p web.Pilihan) http.Handler`, dengan `Pilihan{AsalDiizinkan []string}`
 
@@ -58,8 +57,8 @@
 - [ ] **3. Buat** `web.Baru`, dan `main.go` yang membaca `PORT` (bawaan 8080) dan `ASAL` (dipisah koma). Tambah rute sementara `GET /uji-langsung` yang mengirim jam tiap 25 detik sebagai SSE.
 - [ ] **4.** `go test ./...` → lulus. `curl -N localhost:8080/uji-langsung` → baris muncul satu per satu.
 - [ ] **5. Commit** di repo lokal baru `Antre`: `server kecil dan uji sambungan langsung`.
-- [ ] **6. Perlu Ravelino:** setujui repo GitHub publik `Ravelino-R/Antre`, buat akun Render, sambungkan repo. Tugas 2 dan 3 bisa jalan sambil menunggu.
-- [ ] **7. Ukur di Render:** `curl -N -m 1200` ke `/uji-langsung`. Catat di `rancangan.md` berapa lama sambungan bertahan dan berapa lama server bangun setelah tidur. Kalau baris tertahan dan baru datang sekaligus, berhenti dan bahas ulang pilihan SSE sebelum Tugas 4.
+- [ ] **6. Perlu Ravelino:** setujui repo GitHub publik `Ravelino-R/Antre`, buat akun Railway, sambungkan repo. Tugas 2 dan 3 bisa jalan sambil menunggu.
+- [ ] **7. Ukur di Railway:** `curl -N -m 1200` ke `/uji-langsung`. Catat di `rancangan.md` berapa lama sambungan bertahan dan berapa lama server bangun setelah tidur. Kalau baris tertahan dan baru datang sekaligus, berhenti dan bahas ulang pilihan SSE sebelum Tugas 4.
 
 ### Task 2: Perkiraan waktu
 
@@ -170,7 +169,7 @@ Galat berbentuk `{kode, pesan}`: `ErrTidakAda` 404, `ErrBerakhir` 410, `ErrKunci
   - `TestGalat`: satu kasus per baris daftar galat, dan isi 500 tidak memuat teks galat PostgreSQL.
   - `TestBatasIP`: permintaan toko ke-11 dalam satu jam → 429; satu jam kemudian diterima.
 - [ ] **2.** `go test ./internal/siaran ./internal/web` → gagal.
-- [ ] **3. Buat.** Saluran penerima berukuran 1 dengan isi lama diganti. Layar didaftarkan ke siaran sebelum `Lihat` dipanggil. SSE mengirim `: ` tiap 25 detik. Isi permintaan dibatasi 4 KB. Hapus `/uji-langsung`. Periksa di Render header mana yang memuat IP pengunjung dan bagian mana yang tidak bisa dipalsukan, lalu catat di komentar `batas.go`.
+- [ ] **3. Buat.** Saluran penerima berukuran 1 dengan isi lama diganti. Layar didaftarkan ke siaran sebelum `Lihat` dipanggil. SSE mengirim `: ` tiap 25 detik. Isi permintaan dibatasi 4 KB. Hapus `/uji-langsung`. Periksa di dokumentasi Railway header mana yang memuat IP pengunjung dan bagian mana yang tidak bisa dipalsukan, lalu catat di komentar `batas.go`.
 - [ ] **4.** `go test ./...` dan `go vet ./...` → lulus. **5. Commit:** `API dan pembaruan langsung`.
 
 ### Task 5: Logika browser
@@ -196,8 +195,7 @@ class GalatApi extends Error { kode: string; status: number }
   - `label(14) === 'A-014'`
   - `teksTunggu`: 0 dan 2 → `sebentar lagi`; 3 → `kira-kira 5 menit`; 23 → `kira-kira 25 menit`
   - `statusNomor` untuk keempat jenis; `menit` dihitung dari `giliran - sekarang`, bukan dari jam HP.
-  - `sambung` mengabaikan versi yang lebih lama; mengambil `GET` terbaru dan menyambung ulang saat halaman terlihat lagi; pada 410 memanggil `berakhir` dan berhenti.
-  - `sambung` memanggil `/sehat` tiap 5 menit hanya saat halaman terlihat.
+  - `sambung` mengabaikan versi yang lebih lama; memutus sambungan saat halaman tidak terlihat, lalu mengambil `GET` terbaru dan menyambung ulang saat terlihat lagi; pada 410 memanggil `berakhir` dan berhenti.
   - `bangunkan` mencoba lagi sampai berhasil dan mengembalikan `false` setelah batasnya.
   - `simpanan` memakai memori kalau `localStorage` melempar galat.
 - [ ] **2.** `npx.cmd vitest run` di `web` → gagal. **3. Buat.** `EventSource` tidak memberi tahu status HTTP, jadi setelah galat `sambung` memeriksa `GET /api/toko/{kode}`. Alamat server dari `VITE_API`; build berhenti kalau kosong.
@@ -228,9 +226,9 @@ class GalatApi extends Error { kode: string; status: number }
   - Ketuk "Ambil nomor" dua kali → satu nomor.
   - Layar tukang cukur tanpa kunci → penjelasan, tanpa tombol "Panggil".
 - [ ] **2.** `npx.cmd playwright test` → lulus. Pastikan tesnya benar-benar memeriksa: matikan `Siaran.Kirim` sementara, lihat tes pertama gagal, lalu kembalikan.
-- [ ] **3. Workflow** mengikuti `Lapang/.github/workflows/terbitkan.yml`. Tiga pekerjaan berjalan bersamaan: tes Go dengan `-race` dan layanan `postgres:18`, tes web, dan Playwright. Penerbitan menunggu ketiganya. Di `render.yaml`, Render menunggu pemeriksaan GitHub lulus sebelum memasang versi baru.
+- [ ] **3. Workflow** mengikuti `Lapang/.github/workflows/terbitkan.yml`. Tiga pekerjaan berjalan bersamaan: tes Go dengan `-race` dan layanan `postgres:18`, tes web, dan Playwright. Penerbitan menunggu ketiganya. Di Railway, nyalakan "Wait for CI" dan ganti cabangnya ke `main`.
 - [ ] **4. README:** tujuan, gambar, cara menjalankan, cara mencegah nomor ganda, dan batasan demo.
-- [ ] **5. Perlu Ravelino:** buat proyek Neon (Singapura, PostgreSQL 18), isi `DATABASE_URL` dan `ASAL` di Render serta variabel `VITE_API` di GitHub, lalu setujui penerbitan.
+- [ ] **5. Perlu Ravelino:** buat proyek Neon (Singapura, PostgreSQL 18), isi `DATABASE_URL` di Railway serta variabel `VITE_API` di GitHub, lalu setujui penerbitan.
 - [ ] **6. Uji versi online:** alur dua perangkat dengan QR, dan membuka situs saat server tidur.
 - [ ] **7. Commit:** `uji alur dan penerbitan`.
 

@@ -1,6 +1,6 @@
 # Antre
 
-Demo antrean online untuk barbershop: nomor diambil dari HP, dan layarnya berubah langsung saat tukang cukur memanggil. Server Go di Render, tampilan React di GitHub Pages.
+Demo antrean online untuk barbershop: nomor diambil dari HP, dan layarnya berubah langsung saat tukang cukur memanggil. Server Go di Railway, tampilan React di GitHub Pages.
 
 Status: **sedang dibangun**. Baru ada server kecil untuk menguji sambungan langsung (SSE).
 
