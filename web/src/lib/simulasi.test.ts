@@ -103,19 +103,35 @@ test('main lagi setelah selesai: mulai dari awal, keadaan lama tidak ikut beruba
   expect(s).toEqual(potret)
 })
 
-test('urutan apa pun: nomor tidak pernah ganda, dan versi naik setiap berubah', () => {
+test('semua urutan sampai habis: panduan selalu menyebut aksi yang jalan, nomor tidak ganda atau kembali', () => {
+  /** Aksi yang disebut panduan. Tanpa nomor kursi, setidaknya satu kursi harus bisa. */
+  const disarankan = (s: Simulasi): Simulasi[] => {
+    const teks = panduan(s)
+    if (/tarik karcis di HP\.$/i.test(teks)) return [ambil(s)]
+    if (/Tekan Panggil\.$/.test(teks)) return [panggil(s, 1), panggil(s, 2)]
+    if (/Tekan Selesai\.$/.test(teks)) return [selesai(s, 1), selesai(s, 2)]
+    const tujuan = /Tekan Selesai di kursi (\d)\.$/.exec(teks)
+    if (tujuan) return [selesai(s, Number(tujuan[1]))]
+    expect(teks).toBe('Selesai. Tekan Ulangi untuk mencoba lagi.')
+    return [mulai()]
+  }
   const aksi = [ambil, ...[1, 2].flatMap((k) => [(s: Simulasi) => panggil(s, k), (s: Simulasi) => selesai(s, k)])]
-  const jelajahi = (s: Simulasi, sisa: number) => {
+  let akhir = 0
+  const jelajahi = (s: Simulasi, sudah: number[]) => {
     const semua = [...kursi(s).filter((n) => n !== null), ...menunggu(s)]
-    expect(new Set(semua).size).toBe(semua.length)
-    expect(panduan(s)).toMatch(/karcis|Panggil|Selesai|Ulangi/)
-    if (sisa === 0) return
-    for (const a of aksi) {
-      const baru = a(s)
-      if (baru === s) continue
+    expect(new Set([...sudah, ...semua]).size).toBe(sudah.length + semua.length)
+    expect(disarankan(s).some((baru) => baru !== s)).toBe(true)
+    const lanjutan = aksi.map((a) => a(s)).filter((baru) => baru !== s)
+    if (lanjutan.length === 0) {
+      akhir++
+      expect(sudah.toSorted()).toEqual([11, 12, 13, 14, 15])
+    }
+    for (const baru of lanjutan) {
       expect(baru.keadaan.versi).toBe(s.keadaan.versi + 1)
-      jelajahi(baru, sisa - 1)
+      const masih = [...kursi(baru), ...menunggu(baru)]
+      jelajahi(baru, [...sudah, ...semua.filter((n) => !masih.includes(n))])
     }
   }
-  jelajahi(mulai(), 8)
+  jelajahi(mulai(), [])
+  expect(akhir).toBeGreaterThan(0)
 })

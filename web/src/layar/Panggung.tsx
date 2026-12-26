@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { ambil, mulai, panduan, panggil, selesai } from '../lib/simulasi.ts'
 import { label, statusNomor } from '../lib/tampil.ts'
@@ -18,6 +18,8 @@ export function Panggung() {
   const { sibuk, gerbang } = useGerbang()
   const judul = useRef<HTMLHeadingElement>(null)
   const meja = useRef<HTMLElement>(null)
+  const permainan = useRef(0) // karcis yang masih lepas saat permainannya diganti tidak jadi diambil
+  useEffect(() => () => void permainan.current++, [])
   useTahanGeser(meja, gerbang) // di layar sempit, panel ini naik saat karcis diambil
   useGeser(meja, s.keadaan.versi)
 
@@ -27,7 +29,9 @@ export function Panggung() {
 
   const tarik = () =>
     gerbang('hp', async () => {
+      const ini = permainan.current
       await karcisLepas()
+      if (ini !== permainan.current) return
       flushSync(() => setS(ambil))
       // Karcisnya hilang; fokusnya pindah ke posisi pengunjung.
       if (document.activeElement === document.body) judul.current?.focus()
@@ -48,16 +52,18 @@ export function Panggung() {
 
   return (
     <section className="simulasi" aria-labelledby="simulasi">
+      <p id="simulasi" className="redup">
+        Simulasi, tanpa server
+      </p>
       <div className="pandu">
-        <div>
-          <p id="simulasi" className="redup">
-            Simulasi, tanpa server
-          </p>
-          <p className="panduan" role="status">
-            {panduan(s)}
-          </p>
-        </div>
-        <Tombol gaya="tipis" onClick={() => setS(mulai())}>
+        <p role="status">{panduan(s)}</p>
+        <Tombol
+          gaya="tipis"
+          onClick={() => {
+            permainan.current++
+            setS(mulai())
+          }}
+        >
           Ulangi
         </Tombol>
       </div>

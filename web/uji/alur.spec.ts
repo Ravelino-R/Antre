@@ -668,6 +668,53 @@ test('beranda: ketuk ganda "Selesai" tidak memanggil, ketukan berikutnya memangg
   await expect(tombol).toHaveText('Selesai')
 })
 
+test('beranda: "Ulangi" selagi karcis lepas membatalkan pengambilannya', async ({ page }) => {
+  await page.goto('./')
+  const karcis = page.getByRole('button', { name: 'Tarik karcis' })
+  await karcis.evaluate((e: HTMLElement) => {
+    const ulangi = [...document.querySelectorAll('button')].find((b) => b.textContent === 'Ulangi')!
+    e.click()
+    setTimeout(() => ulangi.click(), 100) // karcis baru diambil setelah 260 ms
+  })
+  await tungguTombolSiap(page)
+  await expect(karcis).toBeEnabled()
+  await expect(page.getByText('Coba di sini. Tarik karcis di HP.')).toBeVisible()
+  await karcis.click()
+  await expect(page.getByRole('heading', { name: '3 orang lagi' })).toBeVisible()
+})
+
+for (const [width, height] of [[320, 640], [375, 667], [375, 812]]) {
+  test(`beranda ${width}x${height}: panduan menempel selama panggung terlihat, dan tidak menutupi fokus`, async ({ page }) => {
+    await page.setViewportSize({ width, height })
+    await page.goto('./')
+    const pandu = page.locator('.pandu')
+    const atas = async (e: Locator) => (await e.boundingBox())!.y
+    await page.getByRole('button', { name: 'Tarik karcis' }).press('Enter')
+    await expect(page.getByRole('heading', { name: '3 orang lagi' })).toBeFocused()
+    await page.locator('#panel-tukang').evaluate((e) => scrollTo(0, e.getBoundingClientRect().top + scrollY - 200))
+    expect(await atas(pandu)).toBe(0)
+    await ketuk(kursiSimulasi(page, 2))
+    await expect(pandu.getByRole('status')).toHaveText('Kedua kursi terisi. Tekan Selesai.')
+    await expect(pandu.getByRole('status')).toBeInViewport({ ratio: 1 })
+
+    // Layar dipendekkan supaya tombolnya bisa digulir tepat ke balik panduan, lalu difokus lewat papan ketik.
+    await page.setViewportSize({ width, height: 320 })
+    await page.getByRole('link', { name: 'Lihat kode sumbernya di GitHub' }).focus()
+    await kursiSimulasi(page, 1).evaluate((e) => scrollTo(0, e.getBoundingClientRect().top + scrollY - 2))
+    expect(await atas(kursiSimulasi(page, 1))).toBeCloseTo(2, 0)
+    await page.keyboard.press('Shift+Tab')
+    await page.keyboard.press('Shift+Tab')
+    await expect(kursiSimulasi(page, 1)).toBeFocused()
+    const { y, height: tinggi } = (await pandu.boundingBox())!
+    expect(await atas(kursiSimulasi(page, 1))).toBeGreaterThanOrEqual(y + tinggi)
+
+    await page.setViewportSize({ width, height: 200 }) // cukup pendek untuk melewati panggung
+    await page.evaluate(() => scrollTo(0, document.body.scrollHeight))
+    await expect(page.locator('.panggung')).not.toBeInViewport()
+    await expect(pandu).not.toBeInViewport()
+  })
+}
+
 test('beranda di HP: papan ketik, fokus tidak hilang, dan panel yang naik tidak menggeser nomornya', async ({ page }) => {
   await catatLuncuran(page)
   await page.setViewportSize({ width: 375, height: 812 })

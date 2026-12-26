@@ -385,19 +385,29 @@ a:not(.tombol) {
   overflow-anchor: none;
 }
 
+/* Menempel di atas selama panggungnya terlihat, supaya langkah berikutnya selalu terbaca di HP. */
 .pandu {
+  position: sticky;
+  top: 0;
+  z-index: 1;
   display: flex;
-  align-items: end;
+  align-items: center;
   justify-content: space-between;
   gap: 16px;
-  min-height: 5.25rem;
-  margin-bottom: 12px;
+  min-height: 52px;
+  margin-bottom: 4px;
+  background: var(--latar);
 }
 
-.panduan {
-  font-size: 1.125rem;
+.pandu p {
   font-weight: 600;
+  line-height: 1.3;
   text-wrap: balance;
+}
+
+/* Yang difokus tidak berhenti di balik baris panduan. */
+.panggung :is(button, h3) {
+  scroll-margin-top: 76px;
 }
 
 .panggung {
@@ -482,7 +492,7 @@ a:not(.tombol) {
 /* Kursi di atas nomornya, dan tempat untuk teks yang lebih banyak barisnya. */
 @media (max-width: 22.5rem) {
   .pandu {
-    min-height: 6.75rem;
+    min-height: 68px;
   }
 
   .panggung .atas :is(h2, .tombol) {
@@ -505,9 +515,17 @@ a:not(.tombol) {
   }
 }
 
-@media (max-width: 63.99rem) {
+/* Di sini nama tidak muat di samping nomornya. */
+@media (max-width: 30rem), (min-width: 52rem) and (max-width: 58rem) {
+  .panggung .baris .isi {
+    flex-direction: column;
+    align-items: start;
+    gap: 0;
+  }
+
   .panggung .baris .nama {
-    display: none;
+    font-size: 0.875rem;
+    line-height: 1.2;
   }
 }
 
@@ -518,15 +536,21 @@ a:not(.tombol) {
     gap: 20px;
     min-height: 52px;
   }
-
-  .pandu {
-    min-height: 3.5rem;
-  }
 }
 
 @media (min-width: 52rem) {
   .beranda {
     padding: 24px 48px 56px;
+  }
+
+  .pandu {
+    position: static;
+    margin-block: -8px 4px;
+    background: none;
+  }
+
+  .pandu p {
+    font-size: 1.125rem;
   }
 
   .panggung {
