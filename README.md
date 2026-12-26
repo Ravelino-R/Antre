@@ -20,7 +20,7 @@ Gambar diambil dari aplikasi yang dijalankan di komputer lokal.
 2. Buka layar TV di tab kedua, lalu pindai kode QR pelanggan dengan HP dan ambil nomor.
 3. Di layar tukang cukur, tekan "Selesai" dan "Panggil" sampai nomor Anda dipanggil.
 
-Server gratisnya tidur saat sepi, jadi permintaan pertama bisa lebih lambat. Sekali diukur (2026-12-26, tanpa database): 2,3 detik.
+Server gratisnya tidur saat sepi, jadi permintaan pertama bisa lebih lambat. Sekali diukur (2026-12-26): sekitar 2,9 detik setelah 11,5 menit sepi, yaitu server ditambah permintaan database pertama.
 
 ## Mencegah nomor ganda
 

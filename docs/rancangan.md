@@ -134,9 +134,10 @@ Nama tabel, bentuk API, susunan komponen, dan pustaka QR. Arah warna dan bentuk 
 - **Railway gratis:** $5 pemakaian per bulan, satu server, tidur 5 sampai 10 menit setelah kiriman keluar terakhir. Sambungan database yang terbuka membuatnya tidak bisa tidur. Sumber: [paket gratis](https://docs.railway.com/reference/pricing/free-trial), [tidur](https://docs.railway.com/reference/app-sleeping).
 - **Batas sambungan Railway:** permintaan HTTP diputus setelah 15 menit, atau 5 menit tanpa data. Karena itu server mengirim baris kosong, dan layar harus bisa menyambung ulang. Sumber: [batas](https://docs.railway.com/networking/public-networking/specs-and-limits).
 - **Hasil ukur di Railway (2026-12-26):** kiriman SSE datang satu per satu tiap 25 detik dan sambungan diputus tepat setelah 15 menit. Setelah 12 menit sepi server tidur, dan permintaan pertama dijawab dalam 2,3 detik (sekali ukur, tanpa database). Permintaan berikutnya sekitar 0,13 detik.
+- **Hasil ukur dengan database Neon (2026-12-26):** setelah 11,5 menit sepi, `/sehat` dijawab dalam 1,6 detik dan permintaan database pertama dalam 1,3 detik, jadi sekitar 2,9 detik (sekali ukur). Sesudahnya 0,14 detik. Log Railway memastikan server menyala ulang, jadi kolam database tidak menahannya tetap bangun. Apakah Neon sendiri sedang tidur belum dipastikan.
 - **Neon gratis:** 100 CU-jam per bulan (sekitar 400 jam pada ukuran terkecil), 1 GB per proyek, dan tidur setelah 5 menit sepi. Sumber: [paket](https://neon.com/docs/introduction/plans).
 - **Singapura:** server Railway sudah berjalan di sana, dan tersedia di [Neon](https://neon.com/docs/introduction/regions).
-- **Belum pasti:** akun Railway yang belum terverifikasi punya jaringan keluar terbatas, jadi sambungan ke Neon harus diuji. Cadangannya PostgreSQL milik Railway (0,5 GB) lewat jaringan dalamnya.
+- **Sudah dipastikan:** sambungan dari Railway ke Neon berjalan (langsung, port 5432). Cadangan PostgreSQL milik Railway tidak diperlukan.
 
 ## Selesai kalau
 

@@ -87,7 +87,7 @@ export function Pengganti({ status }: { status: KabarSambungan }) {
   if (status !== 'berakhir') return <Memuat />
   return (
     <Pesan judul="Demo ini sudah berakhir" tautan="Coba demo">
-      <p>Setiap demo dihapus setelah 24 jam. Anda bisa membuat yang baru, gratis dan tanpa akun.</p>
+      <p>Setiap demo berakhir setelah 24 jam. Anda bisa membuat yang baru, gratis dan tanpa akun.</p>
     </Pesan>
   )
 }

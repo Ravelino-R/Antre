@@ -30,7 +30,7 @@ export function statusNomor(k: Keadaan, nomor: number): StatusNomor {
 
 /** Sisa menit sejak keadaan tiba, dari performance.now() supaya jam HP tidak berpengaruh. */
 export const sisaMenit = (menit: number, tiba: number, kini: number): number =>
-  Math.max(0, menit - (kini - tiba) / 60_000)
+  Math.max(0, menit - Math.max(0, kini - tiba) / 60_000)
 
 export interface Panggilan {
   kursi: number

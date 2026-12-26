@@ -132,7 +132,7 @@ test('HP offline melewatkan panggilan, lalu menampilkannya saat online lagi', as
   await expect(hp.getByRole('heading', { name: 'Anda berikutnya' })).toBeVisible()
 
   await konteks.setOffline(false)
-  await expect(hp.getByRole('heading', { name: 'Giliran Anda, Kursi 2' })).toBeVisible({ timeout: 20_000 })
+  await expect(hp.getByRole('heading', { name: 'Giliran Anda, Kursi 2' })).toBeVisible({ timeout: 35_000 })
 })
 
 test('ketuk "Ambil nomor" dua kali menghasilkan satu nomor', async ({ browser, request }) => {

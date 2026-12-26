@@ -59,6 +59,8 @@ describe('statusNomor', () => {
 test('sisaMenit menghitung mundur dari saat keadaan diterima', () => {
   const tiba = 5_000 // performance.now(), bukan jam dinding
   expect(sisaMenit(25, tiba, tiba)).toBe(25)
+  // Halaman yang baru bangun: keadaan tiba sesudah detak jam terakhir.
+  expect(sisaMenit(25, tiba, tiba - 10 * 60_000)).toBe(25)
   expect(sisaMenit(25, tiba, tiba + 10 * 60_000)).toBe(15)
   expect(sisaMenit(25, tiba, tiba + 60 * 60_000)).toBe(0)
 })

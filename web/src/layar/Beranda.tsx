@@ -14,6 +14,7 @@ export function Beranda() {
   // Server yang sudah bangun menjawab lebih cepat dari ini, jadi tidak ada yang berkedip.
   const menunggu = useSetelah(server === 'menunggu', 400)
   const membuka = sibuk.has('demo')
+  const lamaMembuka = useSetelah(membuka, 400)
 
   function bangunkanServer() {
     const ini = (bangun.current = bangunkan())
@@ -47,6 +48,7 @@ export function Beranda() {
   let kabar = ''
   if (istirahat) kabar = 'Demo sedang istirahat'
   else if (menunggu) kabar = 'Menyiapkan demo, biasanya beberapa detik'
+  else if (lamaMembuka) kabar = 'Membuka demo'
 
   return (
     <main className="beranda">
@@ -71,7 +73,7 @@ export function Beranda() {
               {galat}
             </p>
           )}
-          {!kabar && !galat && <p>Ini hanya demo, tanpa akun. Datanya dihapus setelah 24 jam.</p>}
+          {!kabar && !galat && <p>Ini hanya demo, tanpa akun. Demo berakhir setelah 24 jam.</p>}
         </div>
       </div>
       <Contoh bergerak={menunggu} />
