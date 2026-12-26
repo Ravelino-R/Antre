@@ -104,25 +104,47 @@ func sambungGudang(alamat string) (func(context.Context) (*antrean.Gudang, error
 	}), pool.Close
 }
 
-// malas memanggil buka saat pertama dibutuhkan, dan mencobanya lagi pada
-// permintaan berikutnya selama masih gagal.
+// percobaan adalah satu kali membuka database, hasilnya dibagi semua penunggu.
+type percobaan struct {
+	selesai chan struct{} // ditutup setelah g dan err terisi
+	g       *antrean.Gudang
+	err     error
+}
+
+// malas memanggil buka saat pertama dibutuhkan. Yang datang selagi buka berjalan
+// ikut menunggu hasil yang sama, masing-masing sampai ctx-nya sendiri selesai.
+// Setelah gagal, permintaan berikutnya mencoba lagi.
 func malas(buka func(context.Context) (*antrean.Gudang, error)) func(context.Context) (*antrean.Gudang, error) {
 	var mu sync.Mutex
-	var g *antrean.Gudang
+	var p *percobaan
+	gagal := func() bool {
+		select {
+		case <-p.selesai:
+			return p.err != nil
+		default:
+			return false
+		}
+	}
 	return func(ctx context.Context) (*antrean.Gudang, error) {
 		mu.Lock()
-		defer mu.Unlock()
-		if g != nil {
-			return g, nil
+		if p == nil || gagal() {
+			p = &percobaan{selesai: make(chan struct{})}
+			// Tidak ikut batal saat pengunjung pergi; Neon yang tidur butuh beberapa detik.
+			latar, batal := context.WithTimeout(context.WithoutCancel(ctx), 15*time.Second)
+			go func(p *percobaan) {
+				defer batal()
+				defer close(p.selesai)
+				p.g, p.err = buka(latar)
+			}(p)
 		}
-		// Tidak ikut batal saat pengunjung pergi; Neon yang tidur butuh beberapa detik.
-		ctx, batal := context.WithTimeout(context.WithoutCancel(ctx), 15*time.Second)
-		defer batal()
-		baru, err := buka(ctx)
-		if err != nil {
-			return nil, err
+		ini := p
+		mu.Unlock()
+
+		select {
+		case <-ini.selesai:
+			return ini.g, ini.err
+		case <-ctx.Done():
+			return nil, ctx.Err()
 		}
-		g = baru
-		return g, nil
 	}
 }

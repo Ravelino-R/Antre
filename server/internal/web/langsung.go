@@ -30,7 +30,9 @@ func (l *layanan) langsung(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer keluar()
-	k, err := g.Lihat(r.Context(), kode)
+	ctx, batal := konteksDB(r)
+	k, err := g.Lihat(ctx, kode)
+	batal() // hanya untuk Lihat; alirannya sendiri tidak dibatasi
 	if err != nil {
 		galat(w, r, err)
 		return

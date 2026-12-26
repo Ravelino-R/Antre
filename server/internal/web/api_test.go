@@ -20,6 +20,7 @@ import (
 	"github.com/Ravelino-R/Antre/server/internal/antrean"
 	"github.com/Ravelino-R/Antre/server/internal/siaran"
 	"github.com/Ravelino-R/Antre/server/internal/ujipg"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -540,5 +541,96 @@ func TestAlamatIP(t *testing.T) {
 		if dapat := alamatIP(r); dapat != k.mau {
 			t.Errorf("X-Real-IP %q: %q, mau %q", k.kepala, dapat, k.mau)
 		}
+	}
+}
+
+// saatCommit menjalankan f tepat sebelum commit dikirim ke database.
+type saatCommit struct{ f func() }
+
+func (s *saatCommit) TraceQueryStart(ctx context.Context, _ *pgx.Conn, d pgx.TraceQueryStartData) context.Context {
+	if d.SQL == "commit" && s.f != nil {
+		s.f()
+	}
+	return ctx
+}
+
+func (s *saatCommit) TraceQueryEnd(context.Context, *pgx.Conn, pgx.TraceQueryEndData) {}
+
+// Pengunjung yang pergi saat commit tidak boleh membuat layar tertinggal.
+func TestPutusSaatCommit(t *testing.T) {
+	u := siapkan(t)
+	konfig, err := pgxpool.ParseConfig(alamatUji)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pelacak := &saatCommit{}
+	konfig.ConnConfig.Tracer = pelacak
+	pool, err := pgxpool.NewWithConfig(context.Background(), konfig)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(pool.Close)
+	g, err := antrean.BaruGudang(context.Background(), pool, u.jam.sekarang)
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := Baru(Pilihan{
+		Gudang: func(context.Context) (*antrean.Gudang, error) { return g, nil },
+		Siaran: u.siaran,
+	})
+	layar, keluar, err := u.siaran.Ikut(u.kode)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer keluar()
+
+	for i, p := range []struct{ jalur, kunci, isi string }{
+		{"/kursi/2/panggil", u.kunci, ""},
+		{"/nomor", hpUji, `{"nama":""}`},
+	} {
+		ctx, putus := context.WithCancel(context.Background())
+		defer putus()
+		pelacak.f = putus
+		r := httptest.NewRequestWithContext(ctx, "POST", u.toko(p.jalur), strings.NewReader(p.isi))
+		r.Header.Set("Authorization", "Bearer "+p.kunci)
+		h.ServeHTTP(httptest.NewRecorder(), r)
+		pelacak.f = nil
+		if ctx.Err() == nil {
+			t.Fatalf("%s: commit tidak terlacak", p.jalur)
+		}
+		select {
+		case k := <-layar:
+			if mau := int64(i + 2); k.Versi != mau {
+				t.Errorf("%s: versi %d, mau %d", p.jalur, k.Versi, mau)
+			}
+		default:
+			t.Errorf("%s: perubahan tidak disiarkan", p.jalur)
+		}
+	}
+}
+
+// Database yang macet tidak boleh menahan permintaan tanpa batas.
+func TestDatabaseMacet(t *testing.T) {
+	lama := batasDB
+	batasDB = 200 * time.Millisecond
+	t.Cleanup(func() { batasDB = lama })
+	u := siapkan(t)
+	ctx := context.Background()
+	tx, err := u.pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tx.Rollback(ctx)
+	// Semua baca dan ubah menunggu kunci ini.
+	if _, err := tx.Exec(ctx, "lock table toko in access exclusive mode"); err != nil {
+		t.Fatal(err)
+	}
+	var catatan bytes.Buffer
+	log.SetOutput(&catatan)
+	defer log.SetOutput(os.Stderr)
+	for _, p := range []struct{ metode, jalur string }{
+		{"GET", ""}, {"GET", "/langsung"}, {"GET", "/nama"}, {"POST", "/kursi/2/panggil"},
+	} {
+		u.galat(p.metode, u.toko(p.jalur), u.kunci, "", 500, "server")
 	}
 }

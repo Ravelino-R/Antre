@@ -4,7 +4,9 @@ import (
 	"context"
 	"errors"
 	"reflect"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/Ravelino-R/Antre/server/internal/antrean"
 )
@@ -56,5 +58,78 @@ func TestMalas(t *testing.T) {
 	}
 	if panggilan != 2 {
 		t.Errorf("panggilan = %d, mau 2", panggilan)
+	}
+}
+
+// menunggu memberi tanda saat pemanggil mulai menunggu ctx.
+type menunggu struct {
+	context.Context
+	tanda chan struct{}
+}
+
+func (m menunggu) Done() <-chan struct{} {
+	m.tanda <- struct{}{}
+	return m.Context.Done()
+}
+
+// Semua yang datang selama satu percobaan berbagi hasilnya.
+func TestMalasBersamaan(t *testing.T) {
+	const orang = 5
+	var panggilan atomic.Int32
+	lepas := make(chan struct{})
+	gagal := errors.New("database mati")
+	ambil := malas(func(context.Context) (*antrean.Gudang, error) {
+		panggilan.Add(1)
+		<-lepas
+		return nil, gagal
+	})
+
+	hasil := make(chan error, orang)
+	tanda := make(chan struct{}, 100)
+	for range orang {
+		go func() {
+			_, err := ambil(menunggu{context.Background(), tanda})
+			hasil <- err
+		}()
+	}
+	batas := time.After(time.Second)
+tunggu:
+	for range orang {
+		select {
+		case <-tanda:
+		case <-batas:
+			break tunggu
+		}
+	}
+
+	// Yang pergi tidak ikut menunggu percobaan selesai.
+	ctx, putus := context.WithCancel(context.Background())
+	putus()
+	pergi := make(chan error, 1)
+	go func() {
+		_, err := ambil(ctx)
+		pergi <- err
+	}()
+	select {
+	case err := <-pergi:
+		if !errors.Is(err, context.Canceled) {
+			t.Errorf("yang pergi: %v", err)
+		}
+	case <-time.After(time.Second):
+		t.Error("yang pergi masih tertahan")
+	}
+
+	close(lepas)
+	for range orang {
+		if err := <-hasil; !errors.Is(err, gagal) {
+			t.Errorf("err = %v", err)
+		}
+	}
+	if n := panggilan.Load(); n != 1 {
+		t.Errorf("percobaan = %d, mau 1", n)
+	}
+	ambil(context.Background()) // permintaan berikutnya mencoba lagi
+	if n := panggilan.Load(); n != 2 {
+		t.Errorf("percobaan setelah gagal = %d, mau 2", n)
 	}
 }

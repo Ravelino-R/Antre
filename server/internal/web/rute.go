@@ -41,6 +41,9 @@ type layanan struct {
 	berhenti <-chan struct{}
 }
 
+// batasDB adalah waktu paling lama database dipakai satu permintaan. Bisa diperpendek oleh tes.
+var batasDB = 10 * time.Second
+
 var (
 	errIsi   = errors.New("isi permintaan salah")
 	errBatas = errors.New("terlalu banyak demo baru")
@@ -96,13 +99,26 @@ func (l *layanan) jawab(status int, periksa func(http.ResponseWriter, *http.Requ
 			galat(w, r, err)
 			return
 		}
-		hasil, err := f(r.Context(), g)
+		ctx, batal := konteksDB(r)
+		defer batal()
+		hasil, err := f(ctx, g)
 		if err != nil {
 			galat(w, r, err)
 			return
 		}
 		tulis(w, status, hasil)
 	}
+}
+
+// konteksDB memberi batas waktu di sisi server untuk pemakaian database. Selain
+// GET, batal dari pengunjung diabaikan: kalau pengunjung pergi saat commit,
+// perubahan bisa tersimpan tanpa pernah disiarkan.
+func konteksDB(r *http.Request) (context.Context, context.CancelFunc) {
+	ctx := r.Context()
+	if r.Method != http.MethodGet {
+		ctx = context.WithoutCancel(ctx)
+	}
+	return context.WithTimeout(ctx, batasDB)
 }
 
 func (l *layanan) siap(r *http.Request) (*antrean.Gudang, error) {
