@@ -1,11 +1,11 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { aturKursi, daftarNama, GalatApi, lewati, panggil, selesai, type Keadaan } from '../lib/api.ts'
 import { alamatLayar } from '../lib/rute.ts'
 import { bacaKunciTukang } from '../lib/simpanan.ts'
 import { label, sisaMenit, statusNomor, tanpaNama, teksTunggu } from '../lib/tampil.ts'
 import { Pengganti, Pesan, QR, Sambungan, Tombol } from './bagian.tsx'
-import { useAntrean, useGerbang, useJudul, useKini } from './pakai.ts'
+import { useAntrean, useGerbang, useJudul, useKini, useTahanGeser } from './pakai.ts'
 
 const KunciSalah = () => (
   <Pesan judul="Kunci layar ini tidak cocok" tautan="Coba demo">
@@ -58,6 +58,8 @@ function Meja({ kode, kunci }: { kode: string; kunci: string }) {
   const nama = useNama(kode, kunci, kiriman?.keadaan ?? null, tolak)
   const [galat, setGalat] = useState<{ tempat: string; pesan: string } | null>(null)
   const { sibuk, gerbang } = useGerbang()
+  const wadah = useRef<HTMLElement>(null)
+  const periksaGeser = useTahanGeser(wadah, gerbang)
   const kini = useKini()
   // Di HP tombol memanggil lebih penting; di layar lebar keduanya muat.
   const [tautan, setTautan] = useState(() => matchMedia('(min-width: 50rem)').matches)
@@ -73,19 +75,25 @@ function Meja({ kode, kunci }: { kode: string; kunci: string }) {
   const denganNama = (nomor: number) => (nama[nomor] ? `${label(nomor)}, ${nama[nomor]}` : label(nomor))
 
   // `tempat` adalah kunci gerbang dan letak pesan galat. `fokus` dipakai kalau tombolnya hilang.
-  const jalankan = (tempat: string, fokus: string, aksi: () => Promise<Keadaan>) =>
-    void gerbang(tempat, async () => {
+  // `tombol` sama dengan data-tombol dan menyebut aksinya, jadi tombol yang berganti arti dianggap baru.
+  const jalankan = (tempat: string, tombol: string, fokus: string, aksi: () => Promise<Keadaan>) => {
+    const kerjakan = async () => {
       setGalat(null)
       try {
         const k = await aksi()
         flushSync(() => pakai(k))
-        if (document.activeElement === document.body) document.getElementById(fokus)?.focus()
+        if (document.activeElement === document.body) {
+          document.getElementById(fokus)?.focus()
+          periksaGeser() // fokus bisa menggulir halaman
+        }
       } catch (e) {
         if (e instanceof GalatApi && e.status === 401) setKunciSalah(true)
         else if (e instanceof GalatApi && (e.status === 410 || e.status === 404)) kabari('berakhir')
         else setGalat({ tempat, pesan: (e as Error).message })
       }
-    })
+    }
+    void gerbang(tempat, kerjakan, tombol)
+  }
   const pesanGalat = (tempat: string) =>
     galat?.tempat === tempat && (
       <p className="galat" role="alert">
@@ -94,7 +102,7 @@ function Meja({ kode, kunci }: { kode: string; kunci: string }) {
     )
 
   return (
-    <main className="meja">
+    <main className="meja" ref={wadah}>
       <header className="atas">
         <h1>Barbershop contoh</h1>
         <Sambungan status={sambungan} />
@@ -151,7 +159,8 @@ function Meja({ kode, kunci }: { kode: string; kunci: string }) {
                     utama
                     sibuk={sedang}
                     nonaktif={!berikutnya}
-                    onClick={() => jalankan(tempat, utama, () => panggil(kode, kunci, kursi))}
+                    data-tombol={`${tempat}:panggil`}
+                    onClick={() => jalankan(tempat, `${tempat}:panggil`, utama, () => panggil(kode, kunci, kursi))}
                   >
                     {berikutnya ? `Panggil ${label(berikutnya.nomor)}` : 'Panggil'}
                   </Tombol>
@@ -159,7 +168,12 @@ function Meja({ kode, kunci }: { kode: string; kunci: string }) {
                     <Tombol
                       key="kedua"
                       sibuk={sedang}
-                      onClick={() => jalankan(tempat, `buka-${kursi}`, () => aturKursi(kode, kunci, kursi, false))}
+                      data-tombol={`${tempat}:tutup`}
+                      onClick={() =>
+                        jalankan(tempat, `${tempat}:tutup`, `buka-${kursi}`,
+                          () => aturKursi(kode, kunci, kursi, false)
+                        )
+                      }
                     >
                       Tutup kursi
                     </Tombol>
@@ -172,14 +186,24 @@ function Meja({ kode, kunci }: { kode: string; kunci: string }) {
                     id={utama}
                     utama
                     sibuk={sedang}
-                    onClick={() => jalankan(tempat, utama, () => selesai(kode, kunci, nomor))}
+                    data-tombol={`${tempat}:selesai-${nomor}`}
+                    onClick={() =>
+                      jalankan(tempat, `${tempat}:selesai-${nomor}`, utama,
+                        () => selesai(kode, kunci, nomor)
+                      )
+                    }
                   >
                     Selesai
                   </Tombol>
                   <Tombol
                     key="kedua"
                     sibuk={sedang}
-                    onClick={() => jalankan(tempat, utama, () => lewati(kode, kunci, nomor))}
+                    data-tombol={`${tempat}:lewati-${nomor}`}
+                    onClick={() =>
+                      jalankan(tempat, `${tempat}:lewati-${nomor}`, utama,
+                        () => lewati(kode, kunci, nomor)
+                      )
+                    }
                   >
                     Lewati
                   </Tombol>
@@ -198,7 +222,12 @@ function Meja({ kode, kunci }: { kode: string; kunci: string }) {
               key={kursi}
               id={`buka-${kursi}`}
               sibuk={sibuk.has('buka')}
-              onClick={() => jalankan('buka', `utama-${kursi}`, () => aturKursi(kode, kunci, kursi, true))}
+              data-tombol={`buka-${kursi}`}
+              onClick={() =>
+                jalankan('buka', `buka-${kursi}`, `utama-${kursi}`,
+                  () => aturKursi(kode, kunci, kursi, true)
+                )
+              }
             >
               Buka kursi {kursi}
             </Tombol>
@@ -237,9 +266,12 @@ function Meja({ kode, kunci }: { kode: string; kunci: string }) {
                   aria-label={`Panggil ulang ${label(nomor)}`}
                   sibuk={sibuk.has('ulang')}
                   nonaktif={!kosong}
+                  data-tombol={`ulang-${nomor}`}
                   onClick={() =>
                     kosong &&
-                    jalankan('ulang', `utama-${kosong.kursi}`, () => panggil(kode, kunci, kosong.kursi, nomor))
+                    jalankan('ulang', `ulang-${nomor}`, `utama-${kosong.kursi}`,
+                      () => panggil(kode, kunci, kosong.kursi, nomor)
+                    )
                   }
                 >
                   Panggil ulang

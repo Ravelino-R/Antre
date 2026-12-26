@@ -1,5 +1,5 @@
-import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { buatGerbang } from './aksi.ts'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
+import { buatGerbang, yangBergeser } from './aksi.ts'
 
 beforeEach(() => void vi.useFakeTimers())
 afterEach(() => void vi.useRealTimers())
@@ -57,4 +57,52 @@ test('aksi yang gagal tidak mengunci tombol selamanya', async () => {
   const aksi = vi.fn(async () => {})
   void gerbang('a', aksi)
   expect(aksi).toHaveBeenCalled()
+})
+
+describe('tombol yang bergeser', () => {
+  // "Tutup kursi" 1 menghapus kartunya, lalu "Lewati" kursi 2 menempati letak yang sama.
+  test.each([
+    ['jawaban cepat', 130],
+    ['jawaban lambat, saat kunci ketukan pertama sudah habis', 900],
+  ])('%s: ketukan kedua tidak mengenai kursi lain', async (_, lama) => {
+    const gerbang = buatGerbang(() => {}, 600)
+    const lewati = vi.fn(async () => {})
+    void gerbang('kursi-1', () => new Promise((r) => setTimeout(r, lama)), 'kursi-1:tutup')
+    await maju(lama)
+    gerbang.tahan(['kursi-2:lewati-12'])
+    void gerbang('kursi-2', lewati, 'kursi-2:lewati-12')
+    await maju(599)
+    void gerbang('kursi-2', lewati, 'kursi-2:lewati-12')
+    expect(lewati).not.toHaveBeenCalled()
+    await maju(1)
+    void gerbang('kursi-2', lewati, 'kursi-2:lewati-12')
+    expect(lewati).toHaveBeenCalledTimes(1)
+  })
+
+  test('geseran berikutnya memperpanjang, dan tombol yang diam tidak tertahan', async () => {
+    const gerbang = buatGerbang(() => {}, 600)
+    const aksi = vi.fn(async () => {})
+    gerbang.tahan(['a'])
+    await maju(400)
+    gerbang.tahan(['a'])
+    await maju(400)
+    void gerbang('a', aksi, 'a')
+    expect(aksi).not.toHaveBeenCalled()
+    void gerbang('b', aksi, 'b')
+    expect(aksi).toHaveBeenCalledTimes(1)
+  })
+
+  test('yangBergeser: tombol baru dan yang letaknya berubah', () => {
+    const lama = new Map([
+      ['diam', { x: 10, y: 20 }],
+      ['turun', { x: 10, y: 80 }],
+      ['hilang', { x: 10, y: 140 }],
+    ])
+    const kini = new Map([
+      ['diam', { x: 10, y: 20 }],
+      ['turun', { x: 10, y: 200 }],
+      ['baru', { x: 10, y: 80 }],
+    ])
+    expect(yangBergeser(lama, kini)).toEqual(['turun', 'baru'])
+  })
 })

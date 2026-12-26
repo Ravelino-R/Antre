@@ -446,7 +446,10 @@ a:not(.tombol) {
 
 /* Tukang cukur */
 
+/* overflow-anchor: tanpa ini browser menggulir sendiri saat kartu hilang, jadi
+   tombol yang diam pun bergeser di bawah jari. */
 .meja {
+  overflow-anchor: none;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-md);

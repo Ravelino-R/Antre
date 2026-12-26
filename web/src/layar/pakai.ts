@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import type { Keadaan } from '../lib/api.ts'
-import { buatGerbang } from '../lib/aksi.ts'
+import { buatGerbang, yangBergeser, type Gerbang, type Letak } from '../lib/aksi.ts'
 import { lebihBaru, sambung, type KabarSambungan } from '../lib/langsung.ts'
 
 /** Keadaan terakhir beserta saat tibanya menurut performance.now(). */
@@ -41,6 +41,35 @@ export function useGerbang() {
   const [sibuk, setSibuk] = useState<ReadonlySet<string>>(() => new Set())
   const [gerbang] = useState(() => buatGerbang(setSibuk))
   return { sibuk, gerbang }
+}
+
+/**
+ * Menahan tombol ber-`data-tombol` yang baru bergeser, dihitung sejak layarnya
+ * benar-benar berubah: dari jawaban aksi, siaran, atau nama yang baru tiba.
+ * Tombol yang diam tidak tertahan, jadi dua kursi tetap bisa dipanggil berurutan.
+ */
+export function useTahanGeser(wadah: RefObject<HTMLElement | null>, gerbang: Gerbang) {
+  const letak = useRef<Letak | null>(null)
+  const gulir = useRef(0)
+  useEffect(() => {
+    const catat = () => {
+      gulir.current = scrollY
+    }
+    addEventListener('scroll', catat, { passive: true })
+    return () => removeEventListener('scroll', catat)
+  }, [])
+  const periksa = useCallback(() => {
+    const tombol = wadah.current?.querySelectorAll<HTMLElement>('[data-tombol]') ?? []
+    // offset* tidak terpengaruh efek tombol tertekan.
+    const kini = new Map(Array.from(tombol, (e) => [e.dataset.tombol!, { x: e.offsetLeft, y: e.offsetTop }]))
+    // Halaman yang memendek bisa tergulir sendiri; saat itu semua tombol ikut bergeser.
+    const tergulir = scrollY !== gulir.current
+    if (letak.current) gerbang.tahan(tergulir ? kini.keys() : yangBergeser(letak.current, kini))
+    letak.current = kini.size > 0 ? kini : null
+    gulir.current = scrollY
+  }, [wadah, gerbang])
+  useLayoutEffect(periksa) // setiap kali layar berubah
+  return periksa
 }
 
 /** true setelah `ms` berlalu selama `aktif`. */
