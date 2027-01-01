@@ -10,11 +10,11 @@ Server ditulis dengan Go (`net/http` dan `pgx`), tampilan dengan React dan TypeS
 
 Beranda bisa langsung dimainkan dengan satu perangkat: tarik karcis di HP, lalu panggil nomornya sebagai tukang cukur. Bagian ini simulasi di browser dan tidak memanggil server. Tombol "Coba demo" membuat demo sungguhan, dengan layar terpisah yang tersambung lewat server.
 
-![Layar TV: kursi 2 baru memanggil A-015](docs/gambar/tv.jpg)
+![Layar TV: kursi 1 baru memanggil A-015](docs/gambar/tv.jpg)
 
 | Layar tukang cukur | HP pelanggan |
 |---|---|
-| ![Dua kursi, daftar tunggu, dan kode QR](docs/gambar/tukang.jpg) | ![Layar kuning: Giliran Anda, Kursi 2](docs/gambar/hp.jpg) |
+| ![Dua kursi, daftar tunggu, dan kode QR](docs/gambar/tukang.jpg) | ![Layar kuning: Giliran Anda, Kursi 1](docs/gambar/hp.jpg) |
 
 Gambar diambil dari aplikasi yang dijalankan di komputer lokal.
 
