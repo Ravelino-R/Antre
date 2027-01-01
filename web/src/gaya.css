@@ -227,7 +227,7 @@ a:not(.tombol) {
 .nomor {
   position: relative;
   display: inline-block;
-  font-weight: 650;
+  font-weight: 600;
   line-height: 1;
   letter-spacing: -0.05em;
   white-space: nowrap;
@@ -282,7 +282,7 @@ a:not(.tombol) {
 
 .pesan h1 {
   font-size: 1.75rem;
-  font-weight: 650;
+  font-weight: 600;
   line-height: 1.15;
   letter-spacing: -0.03em;
 }
@@ -319,7 +319,7 @@ a:not(.tombol) {
 .pembuka h1 {
   max-width: 22ch;
   font-size: clamp(2.25rem, 1.3rem + 4vw, 4.25rem);
-  font-weight: 650;
+  font-weight: 600;
   line-height: 1.02;
   letter-spacing: -0.045em;
 }
@@ -333,7 +333,7 @@ a:not(.tombol) {
   margin-bottom: 12px;
   color: inherit;
   font-size: 1.25rem;
-  font-weight: 700;
+  font-weight: 600;
   letter-spacing: -0.02em;
 }
 
@@ -375,7 +375,7 @@ a:not(.tombol) {
 
 .langkah li::before {
   content: counter(langkah);
-  font-weight: 650;
+  font-weight: 600;
 }
 
 /* Simulasi di beranda. Isi panelnya memakai gaya layar aslinya di bawah.
@@ -614,7 +614,7 @@ a:not(.tombol) {
 .punya h3 {
   color: inherit;
   font-size: 1.75rem;
-  font-weight: 650;
+  font-weight: 600;
   line-height: 1.15;
   letter-spacing: -0.03em;
 }
